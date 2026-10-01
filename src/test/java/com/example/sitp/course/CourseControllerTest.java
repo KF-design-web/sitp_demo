@@ -32,6 +32,9 @@ class CourseControllerTest {
     private CourseRepository courseRepository;
 
     @Autowired
+    private com.example.sitp.course.repository.ChapterRepository chapterRepository;
+
+    @Autowired
     private com.example.sitp.auth.captcha.CaptchaChallengeRepository captchaChallengeRepository;
 
     @Autowired
@@ -44,6 +47,7 @@ class CourseControllerTest {
         sessionRepository.deleteAll();
         userRepository.deleteAll();
         captchaChallengeRepository.deleteAll();
+        chapterRepository.deleteAll();
         courseRepository.deleteAll();
     }
 
@@ -134,7 +138,6 @@ class CourseControllerTest {
                         .param("lastName", "Example")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("accountType", "OUTSIDER")
                         .param("captchaId", cap[0])
                         .param("captchaAnswer", cap[1]))
                 .andExpect(status().isCreated());
