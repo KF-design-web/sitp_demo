@@ -19,3 +19,5 @@ spring:
 app:
   mail:
     enabled: false
+  receipts:
+    dir: ${java.io.tmpdir}/sitp-test-receipts
