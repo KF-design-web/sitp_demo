@@ -5,6 +5,7 @@ import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.access.repository.SessionRepository;
 import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
+import com.example.sitp.common.VideoStorageService;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
@@ -12,16 +13,23 @@ import com.example.sitp.course.repository.ChapterRepository;
 import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -52,6 +60,15 @@ class CourseControllerDetailTest {
 
     @Autowired
     private RedeemableCodeRepository redeemableCodeRepository;
+
+    @MockitoBean
+    private VideoStorageService videoStorageService;
+
+    @BeforeEach
+    void seamPassesThroughByDefault() {
+        lenient().when(videoStorageService.resolvePlayableUrl(anyString()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
     private void cleanTables() {
         redeemableCodeRepository.deleteAll();
@@ -212,6 +229,39 @@ class CourseControllerDetailTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.message").value("Access denied."));
+    }
+
+    @Test
+    void codeHolder_chapterVideoUrls_comeThroughTheVideoSeam() throws Exception {
+        cleanTables();
+        Course course = seededCourse();
+        registerAna();
+        grantAnaAnActiveCode(course, "GIT-TEST0001");
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie();
+        when(videoStorageService.resolvePlayableUrl("bunny-ref-1"))
+                .thenReturn("https://player.mediadelivery.net/embed/759/video-1?token=signed&expires=1234");
+
+        mockMvc.perform(get("/api/courses/" + course.getId()).cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chapters[0].videoUrl")
+                        .value("https://player.mediadelivery.net/embed/759/video-1?token=signed&expires=1234"))
+                .andExpect(jsonPath("$.chapters[1].videoUrl").value("bunny-ref-2"));
+
+        verify(videoStorageService).resolvePlayableUrl("bunny-ref-1");
+    }
+
+    @Test
+    void outsiderWithoutACode_403_andTheSeamIsNeverAsked() throws Exception {
+        cleanTables();
+        Long id = seededCourse().getId();
+        registerAna();
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie();
+
+        mockMvc.perform(get("/api/courses/" + id).cookie(cookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Access denied."));
+
+        verify(videoStorageService, never()).resolvePlayableUrl(anyString());
     }
 
     @Test

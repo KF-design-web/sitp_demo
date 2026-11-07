@@ -48,6 +48,10 @@ public class CourseDetailResponse {
     private final List<ChapterCard> chapters;
 
     public static CourseDetailResponse from(Course course, List<Chapter> chapters, boolean priceVisible) {
+        return fromCards(course, chapters.stream().map(ChapterCard::fromEntity).toList(), priceVisible);
+    }
+
+    public static CourseDetailResponse fromCards(Course course, List<ChapterCard> chapters, boolean priceVisible) {
         return CourseDetailResponse.builder()
                 .id(course.getId())
                 .title(course.getTitle())
@@ -57,7 +61,7 @@ public class CourseDetailResponse {
                 .targetAudience(course.getTargetAudience())
                 .price(priceVisible ? course.getPrice() : null)
                 .priceVisible(priceVisible)
-                .chapters(chapters.stream().map(ChapterCard::fromEntity).toList())
+                .chapters(chapters)
                 .build();
     }
 }
