@@ -24,7 +24,7 @@ type Verdict = 'approve' | 'reject';
       <h1 class="text-[28px] font-bold text-ink">{{ t('payments.heading') }}</h1>
       <p class="mt-2 text-sm text-muted">{{ t('payments.subtitle') }}</p>
 
-      @if (!isAssistant()) {
+      @if (!canView()) {
         <div class="mx-auto mt-8 max-w-md rounded-xl border border-line bg-surface p-8 text-center shadow-card">
           <h2 class="text-lg font-semibold text-ink">{{ t('payments.denied-title') }}</h2>
           <p class="mt-2 text-sm text-muted">{{ t('payments.denied-text') }}</p>
@@ -95,24 +95,26 @@ type Verdict = 'approve' | 'reject';
                     </div>
                   }
 
-                  <div class="mt-4 flex items-center gap-2">
-                    <app-button
-                      variant="primary"
-                      compact
-                      [disabled]="decidingId() !== null"
-                      (click)="openAsk(row.id, 'approve')"
-                    >
-                      {{ t('payments.approve') }}
-                    </app-button>
-                    <app-button
-                      variant="secondary"
-                      compact
-                      [disabled]="decidingId() !== null"
-                      (click)="openAsk(row.id, 'reject')"
-                    >
-                      {{ t('payments.reject') }}
-                    </app-button>
-                  </div>
+                  @if (isAssistant()) {
+                    <div class="mt-4 flex items-center gap-2">
+                      <app-button
+                        variant="primary"
+                        compact
+                        [disabled]="decidingId() !== null"
+                        (click)="openAsk(row.id, 'approve')"
+                      >
+                        {{ t('payments.approve') }}
+                      </app-button>
+                      <app-button
+                        variant="secondary"
+                        compact
+                        [disabled]="decidingId() !== null"
+                        (click)="openAsk(row.id, 'reject')"
+                      >
+                        {{ t('payments.reject') }}
+                      </app-button>
+                    </div>
+                  }
                 </li>
               }
             </ul>
@@ -151,6 +153,11 @@ export class PaymentsQueuePage {
 
   constructor() {
     this.load();
+  }
+
+  canView(): boolean {
+    const u = this.session.user();
+    return u !== null && (u.role === 'ADMIN_ASSISTANT' || u.role === 'BOSS');
   }
 
   isAssistant(): boolean {

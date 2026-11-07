@@ -146,6 +146,8 @@ export class LoginPage {
       next: (res) => {
         this.session.setUser(res.user);
         
+        sessionStorage.removeItem('sitp.guide.dismissed');
+        
         this.router.navigate([res.user.role === 'TRAINER' ? '/trainer' : '/dashboard']);
       },
       error: (err: { status?: number; error?: { message?: string } }) => {
