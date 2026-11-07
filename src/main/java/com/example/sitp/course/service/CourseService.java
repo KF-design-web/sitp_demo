@@ -3,7 +3,9 @@ package com.example.sitp.course.service;
 import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
+import com.example.sitp.common.VideoStorageService;
 import com.example.sitp.course.CourseAccessGuard;
+import com.example.sitp.course.dto.ChapterCard;
 import com.example.sitp.course.dto.CourseDetailResponse;
 import com.example.sitp.course.dto.CourseResponse;
 import com.example.sitp.course.dto.ChapterRequest;
@@ -40,18 +42,21 @@ public class CourseService {
     private final CourseAccessGuard guard;
     private final RedeemableCodeRepository redeemableCodeRepository;
     private final UserRepository userRepository;
+    private final VideoStorageService videoStorageService;
 
     public CourseService(CourseRepository courseRepository,
                          ChapterRepository chapterRepository,
                          CourseAccessGuard guard,
                          RedeemableCodeRepository redeemableCodeRepository,
-                         UserRepository userRepository) {
+                         UserRepository userRepository,
+                         VideoStorageService videoStorageService) {
 
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
         this.guard = guard;
         this.redeemableCodeRepository = redeemableCodeRepository;
         this.userRepository = userRepository;
+        this.videoStorageService = videoStorageService;
     }
 
     public List<CourseResponse> getAll() {
@@ -75,7 +80,12 @@ public class CourseService {
         List<com.example.sitp.course.model.Chapter> chapters =
                 chapterRepository.findByCourseIdOrderByPositionAsc(courseId);
 
-        return CourseDetailResponse.from(course, chapters, priceVisible);
+        List<ChapterCard> cards = chapters.stream()
+                .map(chapter -> ChapterCard.fromEntity(
+                        chapter, videoStorageService.resolvePlayableUrl(chapter.getVideoUrl())))
+                .toList();
+
+        return CourseDetailResponse.fromCards(course, cards, priceVisible);
     }
 
     public List<MyCourseResponse> myCourses(Long userId) {

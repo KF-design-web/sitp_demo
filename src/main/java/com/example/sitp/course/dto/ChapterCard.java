@@ -33,6 +33,10 @@ public class ChapterCard {
     private final String videoUrl;
 
     public static ChapterCard fromEntity(Chapter chapter) {
+        return fromEntity(chapter, chapter.getVideoUrl());
+    }
+
+    public static ChapterCard fromEntity(Chapter chapter, String playableVideoUrl) {
         return ChapterCard.builder()
                 .id(chapter.getId())
                 .title(chapter.getTitle())
@@ -40,7 +44,7 @@ public class ChapterCard {
                 .labels(chapter.getLabels())
                 .thumbnailUrl(chapter.getThumbnailUrl())
                 .position(chapter.getPosition())
-                .videoUrl(chapter.getVideoUrl())
+                .videoUrl(playableVideoUrl)
                 .build();
     }
 }
