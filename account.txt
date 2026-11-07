@@ -83,8 +83,9 @@ lifetime. Minting intern codes now REQUIRES a validity in days (1–3650).
      intern code (within its time box) opens EVERY intern-targeted course;
      outsider codes stay single-course lifetime; intern minting requires a
      validity in days. Re-proven by the 2026-10-21 intern scenario.
-  B. A BOSS sees the locked card like everyone else — the guard asks every
-     role for a code. Should bosses see everything? Slice 4 follow-up.
+  B. ✅ LANDED 2026-11-05 (#178): the guard asks the role FIRST — BOSS → true
+     (no code needed). Proven live: boss@sitp.cm opens /api/courses/6..11 ALL 200
+     (robots 159/159; walk2). EDIT doors stay trainer-owner-only.
   C. The developer's real account (larry_keny) is account_type=OUTSIDER.
      The demo INTERN is intern@sitp.cm.
   D. redeem(): a user can still claim a SECOND code for a course they already
@@ -132,10 +133,37 @@ lifetime. Minting intern codes now REQUIRES a validity in days (1–3650).
 7. PARKED GAPS (queued decisions, kept here so they are not re-discovered)
 =======================================================================
 
-  Gap B (2026-11-03): The Boss can see all courses details and edit them if he wants to � he doesn't need any code.
+  Gap B (2026-11-03): The Boss can see all courses details and edit them if he wants to � he doesn't need any code.
       Decision: BOSS ACCESS GRANTED to all courses and the trainer studio (no code required). This is a follow-up to Slice 4.
 
   Gap C: Already handled by flipping larry_keny to INTERN per your order (2026-11-03).
 
   Gap D (2026-11-03): No change. If a user already holds a course, there is no reason to ask for a second code.
-      Decision: NO second-code request for already-held courses � the duplicate-redeem law (Slice 4) already covers the OUTSIDER case; the line is fully covered and no action needed.
+      Decision: NO second-code request for already-held courses � the duplicate-redeem law (Slice 4) already covers the OUTSIDER case; the line is fully covered and no action needed.
+
+=======================================================================
+8. PARKED MODIFICATIONS FOR NEXT SESSION (2026-11-03)
+=======================================================================
+
+  1. Payments queue visibility:
+     - Currently: only ADMIN_ASSISTANT can see the queue (HeaderBar link and route guard).
+     - New requirement: both ADMIN_ASSISTANT and BOSS can see the queue.
+       - ADMIN_ASSISTANT: approve/reject buttons (current behavior).
+       - BOSS: view only (no approve/reject buttons, just history).
+     - Implementation: expand access guard on the backend route, add role-based UI on the frontend
+       (BOSS sees the queue but not the approve/reject buttons).
+
+  2. Guide notes:
+     - Currently: guide notes appear permanently (likely in the locked-screen pane).
+     - New requirement: show only on first login, then be dismissible via an "info" button.
+     - After dismissal, they should not reappear until the user logs in again.
+     - Implementation: add a "seenGuide" flag in SessionService or localStorage, show the notes
+       only if not seen, and update the flag on dismissal.
+
+  3. Assistant's restricted access:
+     - Currently: the assistant sees the regular dashboard like others.
+     - New requirement: the assistant should NOT see the regular dashboard the same way as others.
+     - Also: the assistant should NOT be able to add courses (that's a BOSS/TRAINER role).
+     - Implementation: add a role-based check on the dashboard route and on the course-create door,
+       redirecting ADMIN_ASSISTANT to a restricted view or showing a 403.
+

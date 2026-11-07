@@ -53,32 +53,32 @@ public class PaymentProofController {
                 .body(paymentProofService.submitProof(request, requireSubmitterId()));
     }
 
-    @Operation(summary = "The verification queue (Admin_Assistant only).")
+    @Operation(summary = "The verification queue (Admin_Assistant runs it; the Boss reads it).")
     @GetMapping("/pending")
     public List<PaymentProofResponse> pending() {
-        requireAssistant();
+        requireQueueViewer();
         return paymentProofService.pendingQueue();
     }
 
     @Operation(summary = "Approve a proof (Admin_Assistant only).")
     @PostMapping("/{id}/approve")
     public PaymentProofResponse approve(@PathVariable Long id) {
-        requireAssistant();
+        requireDecider();
         return paymentProofService.approve(id);
     }
 
     @Operation(summary = "Reject a proof (Admin_Assistant only).")
     @PostMapping("/{id}/reject")
     public PaymentProofResponse reject(@PathVariable Long id) {
-        requireAssistant();
+        requireDecider();
         return paymentProofService.reject(id);
     }
 
-    @Operation(summary = "Stream a stored receipt file (Admin_Assistant only).")
+    @Operation(summary = "Stream a stored receipt file (Admin_Assistant runs the queue; the Boss reads the history).")
     @ApiResponse(responseCode = "200", content = @Content(mediaType = "application/octet-stream"))
     @GetMapping("/{id}/receipt")
     public ResponseEntity<Resource> receipt(@PathVariable Long id) {
-        requireAssistant();
+        requireQueueViewer();
         PaymentProof proof = proofRepository.findById(id)
                 .orElseThrow(ProofNotFoundException::new);
         Resource file = receiptFileStore.resolve(proof.getFileUrl());
@@ -96,7 +96,20 @@ public class PaymentProofController {
         return (Long) auth.getPrincipal();
     }
 
-    private void requireAssistant() {
+    private void requireQueueViewer() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof Long)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated.");
+        }
+        boolean isViewer = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN_ASSISTANT")
+                        || a.getAuthority().equals("ROLE_BOSS"));
+        if (!isViewer) {
+            throw new NoAccessGrantedException();
+        }
+    }
+
+    private void requireDecider() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof Long)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated.");

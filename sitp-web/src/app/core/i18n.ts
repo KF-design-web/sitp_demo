@@ -388,6 +388,21 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   'dashboard.profileError': { en: 'Could not update profile.', fr: 'Impossible de mettre à jour le profil.' },
 
   'header.payments': { en: 'Payments', fr: 'Paiements' },
+  'guide.title': { en: 'Quick guide', fr: 'Guide rapide' },
+  'guide.browse': {
+    en: 'Browse the catalog on the Courses page and open any course you can access.',
+    fr: 'Parcourez le catalogue sur la page Cours et ouvrez tout cours auquel vous avez accès.',
+  },
+  'guide.locked': {
+    en: 'A locked course page asks for your redeem code — or, if you already paid, submit your payment proof there.',
+    fr: 'Une page verrouillée demande votre code d’accès — ou, si vous avez déjà payé, envoyez-y votre justificatif de paiement.',
+  },
+  'guide.profile': {
+    en: 'Your username in the header opens your dashboard; edit your profile and review your courses there.',
+    fr: 'Votre nom dans l’en-tête ouvre votre tableau de bord ; modifiez-y votre profil et consultez vos cours.',
+  },
+  'guide.dismiss': { en: 'Got it', fr: 'Compris' },
+  'guide.info': { en: 'Show the quick guide', fr: 'Afficher le guide rapide' },
   'payments.heading': { en: 'Payment proofs', fr: 'Justificatifs de paiement' },
   'payments.subtitle': {
     en: 'Proofs waiting for verification. Approve opens the course for the buyer (a fresh code, claimed for them); reject signs their session out immediately.',

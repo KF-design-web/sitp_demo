@@ -145,6 +145,8 @@ export class LoginPage {
     }).subscribe({
       next: (res) => {
         this.session.setUser(res.user);
+        // A fresh login means a fresh guide-notes pass (the note is once per login, per #180b).
+        sessionStorage.removeItem('sitp.guide.dismissed');
         // Trainers land in their studio; everyone else on their courses dashboard.
         this.router.navigate([res.user.role === 'TRAINER' ? '/trainer' : '/dashboard']);
       },

@@ -259,14 +259,27 @@ class PaymentProofControllerMockMvcTest {
     }
 
     @Test
-    void bossQueue_earnsTheHonest403() throws Exception {
+    void bossQueue_readsThePendingRows_200_NoBurningAndNoDecisions() throws Exception {
         cleanTables();
+        User buyer = seedUser("buyer.one", Role.TRAINEE, AccountType.OUTSIDER);
+        seedUser("assistant.one", Role.ADMIN_ASSISTANT, AccountType.OUTSIDER);
+        Course course = outsiderCourseFor("Git Foundations");
+        PaymentProof proof = pendingProof(buyer, course);
         seedUser("boss.one", Role.BOSS, AccountType.OUTSIDER);
         jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("boss.one@mail.com");
 
         mockMvc.perform(get("/api/payment-proofs/pending").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+
+        mockMvc.perform(post("/api/payment-proofs/" + proof.getId() + "/approve").cookie(cookie))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Access denied."));
+
+        var stillPending = paymentProofRepository.findById(proof.getId()).orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(stillPending.getStatus()).isEqualTo(PaymentProofStatus.PENDING);
+        assertThat(redeemableCodeRepository.findByClaimantIdAndStatus(buyer.getId(), RedeemableCodeStatus.ACTIVE)).isEmpty();
     }
 
     @Test

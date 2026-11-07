@@ -38,7 +38,7 @@ import { ConfirmModal } from '../confirm-modal/confirm-modal';
               {{ t('header.codes') }}
             </a>
           }
-          @if (isAssistant()) {
+          @if (isAssistant() || isBoss()) {
             <a
               routerLink="/payments"
               class="text-sm font-medium text-muted transition-colors hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary"
@@ -126,6 +126,11 @@ export class HeaderBar {
   isAssistant(): boolean {
     const u = this.user();
     return u !== null && u.role === 'ADMIN_ASSISTANT';
+  }
+
+  isBoss(): boolean {
+    const u = this.user();
+    return u !== null && u.role === 'BOSS';
   }
 
   setLang(l: 'en' | 'fr'): void {

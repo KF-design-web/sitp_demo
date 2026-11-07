@@ -6,23 +6,30 @@ import { LangService } from '../../core/lang.service';
 import { Button } from '../../ui/button/button';
 import { ErrorSlip } from '../../ui/error-slip/error-slip';
 import { ProfileWidget } from '../../ui/profile-widget/profile-widget';
+import { GuideNotes } from '../../ui/guide-notes/guide-notes';
 import { MyCourseResponse } from '../../auth/auth.models';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, Button, ErrorSlip, ProfileWidget],
+  imports: [RouterLink, Button, ErrorSlip, ProfileWidget, GuideNotes],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mx-auto mt-8 max-w-6xl px-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-[28px] font-bold text-ink">{{ t('dashboard.heading') }}</h1>
-        <div class="flex items-center gap-3">
-          <app-button variant="primary" compact routerLink="/courses">
-            + {{ t('dashboard.addCourse') }}
-          </app-button>
-          <app-profile-widget />
-        </div>
+        @if (isAssistant()) {
+          <div class="text-xs text-muted">{{ t('payments.heading') }} →</div>
+        } @else {
+          <div class="flex items-center gap-3">
+            <app-button variant="primary" compact routerLink="/courses">
+              + {{ t('dashboard.addCourse') }}
+            </app-button>
+            <app-profile-widget />
+          </div>
+        }
       </div>
+
+      <app-guide-notes />
 
       <div class="mt-6">
         <app-error-slip [message]="errorMessage()" />
@@ -79,11 +86,20 @@ export class DashboardPage {
   readonly courses = signal<MyCourseResponse[]>([]);
 
   constructor() {
-    if (this.session.user() === null) {
+    const u = this.session.user();
+    if (u === null) {
       this.router.navigate(['/login']);
       return;
     }
+    if (u.role === 'ADMIN_ASSISTANT') {
+      this.router.navigate(['/payments']);
+      return;
+    }
     this.loadCourses();
+  }
+
+  isAssistant(): boolean {
+    return this.session.user()?.role === 'ADMIN_ASSISTANT';
   }
 
   t(key: string): string {
