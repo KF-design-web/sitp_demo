@@ -34,6 +34,15 @@ app:
     from: ${MAIL_FROM:SITP <no-reply@sitp.local>}
   receipts:
     dir: ${RECEIPTS_DIR:./receipts}
+  bunny:
+    enabled: ${BUNNY_ENABLED:false}
+    stream-library-id: ${BUNNY_STREAM_LIBRARY_ID:}
+    stream-api-key: ${BUNNY_STREAM_API_KEY:}
+    stream-token-key: ${BUNNY_STREAM_TOKEN_KEY:}
+    storage-zone: ${BUNNY_STORAGE_ZONE:}
+    storage-api-key: ${BUNNY_STORAGE_API_KEY:}
+    storage-pullzone-host: ${BUNNY_STORAGE_PULLZONE_HOST:}
+    token-ttl: ${BUNNY_TOKEN_TTL:1h}
 
 springdoc:
   default-support-form-data: true
