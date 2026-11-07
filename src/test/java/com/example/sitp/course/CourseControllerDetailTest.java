@@ -306,4 +306,62 @@ class CourseControllerDetailTest {
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.message").value("Access denied."));
     }
+
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    private void seedBoss() {
+        userRepository.save(com.example.sitp.user.model.User.builder()
+                .email("boss@walk.test")
+                .username("boss")
+                .passwordHash(passwordEncoder.encode("password123"))
+                .firstName("Boss")
+                .lastName("Demo")
+                .role(com.example.sitp.user.model.Role.BOSS)
+                .accountType(AccountType.OUTSIDER)
+                .enabled(true)
+                .build());
+    }
+
+    private jakarta.servlet.http.Cookie loginBossAndGrabCookie() throws Exception {
+        String[] cap = freshCaptcha();
+        String setCookie = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/auth/login")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("email", "boss@walk.test")
+                        .param("password", "password123")
+                        .param("captchaId", cap[0])
+                        .param("captchaAnswer", cap[1]))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getHeader("Set-Cookie");
+        String[] nameAndValue = setCookie.split(";", 2)[0].split("=", 2);
+        return new jakarta.servlet.http.Cookie(nameAndValue[0], nameAndValue[1]);
+    }
+
+    @Test
+    void boss_withoutAnyCode_opensAnOutsiderCourse_200() throws Exception {
+        cleanTables();
+        Course course = seededCourse();
+        seedBoss();
+        jakarta.servlet.http.Cookie cookie = loginBossAndGrabCookie();
+
+        mockMvc.perform(get("/api/courses/" + course.getId()).cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Git Foundations"))
+                .andExpect(jsonPath("$.chapters", hasSize(2)));
+    }
+
+    @Test
+    void boss_withoutAnyCode_opensAnInternCourse_200() throws Exception {
+        cleanTables();
+        Course hrCourse = seededInternCourse("HR Essentials", 1);
+        seedBoss();
+        jakarta.servlet.http.Cookie cookie = loginBossAndGrabCookie();
+
+        mockMvc.perform(get("/api/courses/" + hrCourse.getId()).cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chapters", hasSize(1)));
+    }
 }

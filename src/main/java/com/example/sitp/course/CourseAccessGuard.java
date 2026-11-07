@@ -7,6 +7,7 @@ import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Course;
 import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.user.model.AccountType;
+import com.example.sitp.user.model.Role;
 import com.example.sitp.user.model.User;
 import com.example.sitp.user.repository.UserRepository;
 import org.springframework.stereotype.Component;
@@ -34,14 +35,22 @@ public class CourseAccessGuard {
             return false;
         }
 
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null) {
+            return false;
+        }
+
+        if (user.getRole() == Role.BOSS) {
+            return true;
+        }
+
         List<RedeemableCode> exact = redeemableCodeRepository
                 .findByClaimantIdAndCourseIdAndStatus(userId, courseId, RedeemableCodeStatus.ACTIVE);
         if (exact.stream().anyMatch(this::withinTimeBox)) {
             return true;
         }
 
-        User user = userRepository.findById(userId).orElse(null);
-        if (user == null || user.getAccountType() != AccountType.INTERN) {
+        if (user.getAccountType() != AccountType.INTERN) {
             return false;
         }
         Course knocked = courseRepository.findById(courseId).orElse(null);
