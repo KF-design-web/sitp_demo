@@ -4,13 +4,13 @@ import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Course;
 import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.payment.model.PaymentProof;
 import com.example.sitp.payment.model.PaymentProofStatus;
 import com.example.sitp.payment.repository.PaymentProofRepository;
+import com.example.sitp.payment.service.ReceiptFileStore;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.model.Role;
 import com.example.sitp.user.model.User;
@@ -34,6 +34,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,8 +56,6 @@ class PaymentProofControllerMockMvcTest {
     @Autowired
     private SessionRepository sessionRepository;
 
-    @Autowired
-    private CaptchaChallengeRepository captchaChallengeRepository;
 
     @Autowired
     private CourseRepository courseRepository;
@@ -67,11 +66,13 @@ class PaymentProofControllerMockMvcTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private ReceiptFileStore receiptFileStore;
+
     private void cleanTables() {
         paymentProofRepository.deleteAll();
         redeemableCodeRepository.deleteAll();
         sessionRepository.deleteAll();
-        captchaChallengeRepository.deleteAll();
         courseRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -109,25 +110,12 @@ class PaymentProofControllerMockMvcTest {
                 .build());
     }
 
-    private String[] freshCaptcha() throws Exception {
-        String body = mockMvc.perform(get("/api/auth/captcha"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String id = body.replaceAll(".*\\\"id\\\":(\\d+).*", "$1").trim();
-        var challenge = captchaChallengeRepository.findById(Long.parseLong(id)).orElseThrow();
-        String[] parts = challenge.getQuestion().split(" ");
-        String answer = String.valueOf(Integer.parseInt(parts[0]) + Integer.parseInt(parts[2]));
-        return new String[]{id, answer};
-    }
-
     private jakarta.servlet.http.Cookie loginAndGrabCookie(String email) throws Exception {
-        String[] cap = freshCaptcha();
         String setCookie = mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", email)
                         .param("password", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -407,5 +395,38 @@ class PaymentProofControllerMockMvcTest {
         mockMvc.perform(post("/api/payment-proofs/9999/reject").cookie(cookie))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Payment proof not found."));
+    }
+
+    @Test
+    void assistantDownloadsTheStoredReceipt_byteIdentical_200_othersAreRefused() throws Exception {
+        cleanTables();
+        User buyer = seedUser("buyer.one", Role.TRAINEE, AccountType.OUTSIDER);
+        seedUser("assistant.one", Role.ADMIN_ASSISTANT, AccountType.OUTSIDER);
+        seedUser("trainee.two", Role.TRAINEE, AccountType.OUTSIDER);
+        Course course = outsiderCourseFor("Git Foundations");
+        byte[] receiptBytes = "proof-bytes".getBytes();
+        String fileUrl = receiptFileStore.save(new MockMultipartFile(
+                "receipt", "proof.png", "image/png", receiptBytes));
+        PaymentProof proof = paymentProofRepository.save(PaymentProof.builder()
+                .uploader(buyer)
+                .course(course)
+                .fileUrl(fileUrl)
+                .amount(new BigDecimal("49.90"))
+                .paymentMethod("MTN Mobile Money")
+                .status(PaymentProofStatus.PENDING)
+                .build());
+        jakarta.servlet.http.Cookie assistantCookie = loginAndGrabCookie("assistant.one@mail.com");
+        jakarta.servlet.http.Cookie traineeCookie = loginAndGrabCookie("trainee.two@mail.com");
+
+        mockMvc.perform(get("/api/payment-proofs/" + proof.getId() + "/receipt").cookie(assistantCookie))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andExpect(content().bytes(receiptBytes));
+
+        mockMvc.perform(get("/api/payment-proofs/" + proof.getId() + "/receipt").cookie(traineeCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/payment-proofs/" + proof.getId() + "/receipt"))
+                .andExpect(status().isUnauthorized());
     }
 }

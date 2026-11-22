@@ -43,18 +43,11 @@ export interface RegisterPayload {
   country?: string;
   gender?: 'MALE' | 'FEMALE' | null;
   birthdate?: string;
-  captchaId: string;
-  captchaAnswer: string;
+  captchaToken: string;
 }
 
 export interface LoginPayload {
   email: string;
   password: string;
-  captchaId: string;
-  captchaAnswer: string;
-}
-
-export interface CaptchaChallenge {
-  id: number;
-  question: string;
+  captchaToken: string;
 }

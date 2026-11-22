@@ -38,8 +38,8 @@ class CourseDetailResponseTest {
     void from_mapsCourseFields_andChapterCardsInTheOrderHanded() {
         Course c = course();
         List<Chapter> chapters = List.of(
-                chapter(c, "First steps", "bunny-ref-1", 1),
-                chapter(c, "Going further", "bunny-ref-2", 2));
+                chapter(c, "First steps", "video-ref-1", 1),
+                chapter(c, "Going further", "video-ref-2", 2));
 
         CourseDetailResponse card = CourseDetailResponse.from(c, chapters, true);
 
@@ -52,7 +52,7 @@ class CourseDetailResponseTest {
                 .containsExactly("First steps", "Going further");
         assertThat(card.getChapters()).extracting(ChapterCard::getPosition)
                 .containsExactly(1, 2);
-        assertThat(card.getChapters().get(0).getVideoUrl()).isEqualTo("bunny-ref-1");
+        assertThat(card.getChapters().get(0).getVideoUrl()).isEqualTo("video-ref-1");
     }
 
     @Test

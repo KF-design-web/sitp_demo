@@ -12,6 +12,7 @@ import { CreatedCode } from '../../codes/codes.models';
 import { ErrorSlip } from '../../ui/error-slip/error-slip';
 import { Button } from '../../ui/button/button';
 import { LangService } from '../../core/lang.service';
+import { ToastService } from '../../core/toast.service';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 
 @Component({
@@ -25,7 +26,7 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 
       <p class="mt-6 text-sm">
         <a
-          routerLink="/codes"
+          routerLink="/admin/codes"
           class="font-medium text-primary underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-primary"
         >{{ t('codes.created-see-all') }}</a>
       </p>
@@ -125,6 +126,7 @@ export class CreateCodesPage {
   private courseService = inject(CourseService);
   private codesService = inject(CodesService);
   private langService = inject(LangService);
+  private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
 
   readonly courses = signal<CourseSummary[]>([]);
@@ -150,7 +152,6 @@ export class CreateCodesPage {
   );
 
   constructor() {
-    // When arriving from the course list's "New codes" button, preselect the course.
     const wanted = Number(this.route.snapshot.queryParamMap.get('courseId')) || null;
     this.courseService.getAll().subscribe({
       next: (list) => {
@@ -201,6 +202,7 @@ export class CreateCodesPage {
       next: (rows) => {
         this.creating.set(false);
         this.createdCodes.set(rows);
+        this.toast.success(this.t('toast.codesCreated'));
       },
       error: (err: { status?: number; error?: { message?: string } }) => {
         this.creating.set(false);

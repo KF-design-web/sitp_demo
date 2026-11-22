@@ -8,26 +8,31 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CourseService } from '../../courses/courses.service';
-import { CourseDetail } from '../../courses/courses.models';
+import { ChapterSummary, CourseDetail } from '../../courses/courses.models';
 import { formatXaf } from '../../courses/format-xaf';
+import { youtubeThumbnailUrl } from '../../core/video-thumbnail';
 import { CodesService } from '../../codes/codes.service';
 import { RedeemConfirmation } from '../../codes/codes.models';
 import { PaymentsService } from '../../payments/payments.service';
 import { SessionService } from '../../core/session.service';
 import { ErrorSlip } from '../../ui/error-slip/error-slip';
 import { Button } from '../../ui/button/button';
+import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
 import { LangService } from '../../core/lang.service';
+import { ToastService } from '../../core/toast.service';
 
 @Component({
   selector: 'app-course-detail-page',
-  imports: [ErrorSlip, Button],
+  imports: [ErrorSlip, Button, InfinityLoader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-4xl px-8 py-8">
       @if (course() === null && !notFound() && !error() && !locked() && confirmation() === null) {
         <div class="h-10 w-2/3 animate-pulse rounded-xl bg-line"></div>
         <div class="mt-4 h-6 w-1/3 animate-pulse rounded-xl bg-line"></div>
-        <p class="mt-6 text-sm text-muted">{{ t('detail.loading') }}</p>
+        <div class="mt-6">
+          <app-infinity-loader [label]="t('detail.loading')" />
+        </div>
         <div class="mt-8 space-y-3">
           @for (s of skeletons; track s) {
             <div class="flex h-20 items-center gap-4">
@@ -212,14 +217,14 @@ import { LangService } from '../../core/lang.service';
             <li class="flex items-center gap-4 rounded-xl border border-line bg-surface p-4 shadow-card">
               <span class="w-8 text-center text-lg font-bold text-primary">{{ chapter.position }}</span>
               <div class="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-primary-soft to-line">
-                <img
-                  [src]="thumbnailUrl(chapter.id)"
-                  [alt]="tText(chapter.title)"
-                  class="h-full w-full object-cover"
-                  (error)="failThumbnail(chapter.id)"
-                  [hidden]="thumbFailed().has(chapter.id)"
-                />
-                @if (thumbFailed().has(chapter.id)) {
+                @if (chapterThumbnail(chapter) && !thumbFailed().has(chapter.id)) {
+                  <img
+                    [src]="chapterThumbnail(chapter)"
+                    [alt]="tText(chapter.title)"
+                    class="h-full w-full object-cover"
+                    (error)="failThumbnail(chapter.id)"
+                  />
+                } @else {
                   <div class="absolute inset-0 flex items-center justify-center">
                     <svg viewBox="0 0 24 24" class="h-6 w-6 text-primary" fill="currentColor" aria-hidden="true">
                       <path d="M8 5v14l11-7z" />
@@ -241,6 +246,7 @@ export class CourseDetailPage {
   private codesService = inject(CodesService);
   private paymentsService = inject(PaymentsService);
   private langService = inject(LangService);
+  private toast = inject(ToastService);
   private session = inject(SessionService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -263,8 +269,8 @@ export class CourseDetailPage {
 
   readonly skeletons = [1, 2, 3, 4];
 
-  thumbnailUrl(chapterId: number): string {
-    return `https://picsum.photos/seed/sitp-chapter-${chapterId}/240/135`;
+  chapterThumbnail(chapter: ChapterSummary): string {
+    return (chapter.thumbnailUrl ?? '').trim() || youtubeThumbnailUrl(chapter.videoUrl);
   }
 
   readonly thumbFailed = signal<Set<number>>(new Set());
@@ -359,6 +365,7 @@ export class CourseDetailPage {
       next: () => {
         this.paneSubmitting.set(false);
         this.paidSent.set(true);
+        this.toast.success(this.t('toast.proofSubmitted'));
       },
       error: (err: { status?: number; error?: { message?: string } }) => {
         this.paneSubmitting.set(false);

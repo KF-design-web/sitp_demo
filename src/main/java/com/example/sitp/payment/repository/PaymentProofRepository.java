@@ -12,6 +12,10 @@ public interface PaymentProofRepository extends JpaRepository<PaymentProof, Long
 
     List<PaymentProof> findByUploaderId(Long uploaderId);
 
+    List<PaymentProof> findByCourseTrainerIdOrderByCreatedAtDesc(Long trainerId);
+
     boolean existsByUploaderIdAndCourseIdAndStatus(
             Long uploaderId, Long courseId, PaymentProofStatus status);
+
+    boolean existsByCourseId(Long courseId);
 }

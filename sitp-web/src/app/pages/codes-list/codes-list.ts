@@ -13,10 +13,13 @@ import { ErrorSlip } from '../../ui/error-slip/error-slip';
 import { Button } from '../../ui/button/button';
 import { ConfirmModal } from '../../ui/confirm-modal/confirm-modal';
 import { LangService } from '../../core/lang.service';
+import { ToastService } from '../../core/toast.service';
+
+import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
 
 @Component({
   selector: 'app-codes-list-page',
-  imports: [ErrorSlip, Button, ConfirmModal, RouterLink],
+  imports: [ErrorSlip, Button, ConfirmModal, RouterLink, InfinityLoader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-5xl px-8 py-8">
@@ -39,7 +42,9 @@ import { LangService } from '../../core/lang.service';
         }
 
         @if (coursesLoading()) {
-          <p class="mt-4 text-sm text-muted">{{ t('codes.list-loading') }}</p>
+          <div class="mt-4">
+            <app-infinity-loader size="sm" [label]="t('codes.list-loading')" />
+          </div>
         }
 
         <ul class="mt-4 divide-y divide-line">
@@ -60,7 +65,7 @@ import { LangService } from '../../core/lang.service';
                 >
                   {{ t('codes.list-show') }}
                 </app-button>
-                <app-button variant="primary" compact [routerLink]="'/codes/create'" [queryParams]="{ courseId: course.id }">
+                <app-button variant="primary" compact [routerLink]="'/admin/codes/create'" [queryParams]="{ courseId: course.id }">
                   {{ t('codes.list-generate') }}
                 </app-button>
               </div>
@@ -85,7 +90,9 @@ import { LangService } from '../../core/lang.service';
           </div>
 
           @if (loading()) {
-            <p class="mt-4 text-sm text-muted">{{ t('codes.list-loading') }}</p>
+            <div class="mt-4">
+              <app-infinity-loader [label]="t('codes.list-loading')" />
+            </div>
           }
 
           @if (listError()) {
@@ -206,6 +213,7 @@ export class CodesListPage {
   private courseService = inject(CourseService);
   private codesService = inject(CodesService);
   private langService = inject(LangService);
+  private toast = inject(ToastService);
 
   readonly courses = signal<CourseSummary[]>([]);
   readonly coursesLoading = signal(true);
@@ -244,7 +252,6 @@ export class CodesListPage {
 
   selectCourse(course: CourseSummary): void {
     if (course.id === this.courseId()) {
-      // Same course clicked again — collapse.
       this.courseId.set(null);
       this.rows.set(null);
       return;
@@ -306,6 +313,7 @@ export class CodesListPage {
       next: () => {
         this.revoking.set(false);
         this.revokeAsk.set(null);
+        this.toast.success(this.t('toast.codeRevoked'));
         this.load();
       },
       error: (err: { error?: { message?: string } }) => {

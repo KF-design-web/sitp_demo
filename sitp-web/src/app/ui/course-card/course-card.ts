@@ -73,7 +73,7 @@ export class CourseCard {
     this.course().targetAudience === 'INTERN'
       ? {
           icon: this.graduationCap,
-          classes: 'bg-primary-soft text-primary border border-primary-soft',
+          classes: 'bg-accent-soft text-accent-dark border border-accent/30',
         }
       : {
           icon: this.briefcase,

@@ -175,6 +175,20 @@ public class CourseController {
         return courseService.updateCourse(id, requireTrainerId(), request);
     }
 
+    @Operation(summary = "A trainer re-submits a rejected course for review")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The course is PENDING again and its old reason cleared."),
+            @ApiResponse(responseCode = "401", description = "Anonymous knock - not signed in."),
+            @ApiResponse(responseCode = "403", description = "Not a trainer - or another trainer's course."),
+            @ApiResponse(responseCode = "404", description = "No course carries this number."),
+            @ApiResponse(responseCode = "409", description = "The course is already approved.")
+    })
+    @PostMapping("/{id}/submit")
+    public CourseResponse submitForReview(@PathVariable Long id) {
+
+        return courseService.submitForReview(id, requireTrainerId());
+    }
+
     @Operation(summary = "A trainer deletes their own course (owner-only; refused while codes are handed out for it)")
     @ApiResponses({
             @ApiResponse(responseCode = "204",

@@ -7,10 +7,11 @@ import { LangService } from '../../core/lang.service';
 import { TextField } from '../../ui/text-field/text-field';
 import { Button } from '../../ui/button/button';
 import { ErrorSlip } from '../../ui/error-slip/error-slip';
+import { CodeInput } from '../../ui/code-input/code-input';
 
 @Component({
   selector: 'app-forgot-password-page',
-  imports: [ReactiveFormsModule, RouterLink, TextField, Button, ErrorSlip],
+  imports: [ReactiveFormsModule, RouterLink, TextField, Button, ErrorSlip, CodeInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mx-auto mt-8 max-w-md rounded-xl border border-line bg-surface p-8 shadow-card">
@@ -61,9 +62,8 @@ import { ErrorSlip } from '../../ui/error-slip/error-slip';
             [label]="t('reset.username')"
             [error]="usernameError()"
           />
-          <app-text-field
+          <app-code-input
             formControlName="code"
-            type="text"
             [label]="t('reset.code')"
             [hint]="t('verify.code-hint')"
             [error]="codeError()"
@@ -172,6 +172,11 @@ export class ForgotPasswordPage {
     this.errorMessage.set('');
     if (this.resetForm.invalid) {
       this.resetForm.markAllAsTouched();
+      if (this.resetForm.controls.code.invalid) {
+        this.errorMessage.set(this.t('verify.code-hint'));
+      } else {
+        this.errorMessage.set(this.t('error.required'));
+      }
       return;
     }
     this.submitting.set(true);

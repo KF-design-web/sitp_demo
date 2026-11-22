@@ -3,6 +3,7 @@ package com.example.sitp.auth.security;
 import com.example.sitp.access.repository.SessionRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -29,13 +30,14 @@ public class SecurityConfig {
             .addFilterBefore(sessionAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
-                    "/api/auth/register", "/api/auth/login", "/api/auth/captcha",
+                    "/api/auth/register", "/api/auth/login", "/api/auth/captcha-config",
                     "/api/verification/**",
-                    "/api/captcha",
                     "/api/courses",
                     "/swagger-ui.html", "/swagger-ui/**",
                     "/v3/api-docs/**")
                 .permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/media/pictures/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/media/videos/**").permitAll()
                 .anyRequest().authenticated())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex

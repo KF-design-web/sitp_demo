@@ -1,18 +1,19 @@
 package com.example.sitp.auth;
 
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallenge;
-import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
+import com.example.sitp.auth.captcha.RecaptchaService;
 import com.example.sitp.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,30 +34,18 @@ class AuthFlowMockMvcTest {
     @Autowired
     private SessionRepository sessionRepository;
 
-    @Autowired
-    private CaptchaChallengeRepository captchaChallengeRepository;
+    @MockitoBean
+    private RecaptchaService recaptchaService;
+
 
     private void cleanTables() {
         sessionRepository.deleteAll();
         userRepository.deleteAll();
-        captchaChallengeRepository.deleteAll();
-    }
-
-    private String[] freshCaptcha() throws Exception {
-        String body = mockMvc.perform(get("/api/auth/captcha"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String id = body.replaceAll(".*\"id\":(\\d+).*", "$1").trim();
-        CaptchaChallenge challenge = captchaChallengeRepository.findById(Long.parseLong(id)).orElseThrow();
-        String[] parts = challenge.getQuestion().split(" ");
-        String answer = String.valueOf(Integer.parseInt(parts[0]) + Integer.parseInt(parts[2]));
-        return new String[]{id, answer};
     }
 
     @Test
     void register_isTypeBlind_aHandSentInternClaim_cannotBuyTheCard() throws Exception {
         cleanTables();
-        String[] cap = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "climber@mail.com")
@@ -67,15 +56,13 @@ class AuthFlowMockMvcTest {
                         .param("passwordConfirm", "password123")
                         .param("accountType", "INTERN")
                         .param("track", "ACADEMIC")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accountType").value("OUTSIDER"))
                 .andExpect(jsonPath("$.role").value("TRAINEE"));
     }
 
     private void registerAna() throws Exception {
-        String[] cap = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "ana@mail.com")
@@ -85,8 +72,7 @@ class AuthFlowMockMvcTest {
                         .param("gender", "FEMALE")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isCreated());
     }
 
@@ -97,13 +83,11 @@ class AuthFlowMockMvcTest {
     }
 
     private jakarta.servlet.http.Cookie loginAndGrabCookie() throws Exception {
-        String[] cap = freshCaptcha();
         String setCookie = mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "ana@mail.com")
                         .param("password", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -115,8 +99,6 @@ class AuthFlowMockMvcTest {
     @Test
     void registerThenLoginThenLogout_fullWalkthrough() throws Exception {
         cleanTables();
-
-        String[] cap1 = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "ana@mail.com")
@@ -126,15 +108,12 @@ class AuthFlowMockMvcTest {
                         .param("gender", "FEMALE")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap1[0])
-                        .param("captchaAnswer", cap1[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value("ana"))
                 .andExpect(jsonPath("$.role").value("TRAINEE"))
                 .andExpect(jsonPath("$.enabled").value(false))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
-
-        String[] cap2 = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "ana@mail.com")
@@ -143,13 +122,10 @@ class AuthFlowMockMvcTest {
                         .param("lastName", "Example")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap2[0])
-                        .param("captchaAnswer", cap2[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("This email is already registered."));
-
-        String[] cap3 = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "  Ana@Mail.COM ")
@@ -158,11 +134,8 @@ class AuthFlowMockMvcTest {
                         .param("lastName", "Example")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap3[0])
-                        .param("captchaAnswer", cap3[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isConflict());
-
-        String[] cap4 = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "other@mail.com")
@@ -171,12 +144,9 @@ class AuthFlowMockMvcTest {
                         .param("lastName", "Person")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap4[0])
-                        .param("captchaAnswer", cap4[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("This username is already taken."));
-
-        String[] cap5 = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "other@mail.com")
@@ -185,12 +155,11 @@ class AuthFlowMockMvcTest {
                         .param("lastName", "Person")
                         .param("password", "password123")
                         .param("passwordConfirm", "different123")
-                        .param("captchaId", cap5[0])
-                        .param("captchaAnswer", cap5[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Passwords do not match."));
-
-        String[] cap6 = freshCaptcha();
+        doThrow(new com.example.sitp.auth.exception.InvalidCaptchaException())
+                .when(recaptchaService).verify("rejected-token");
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "other@mail.com")
@@ -199,12 +168,9 @@ class AuthFlowMockMvcTest {
                         .param("lastName", "Person")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap6[0])
-                        .param("captchaAnswer", "999"))
+                        .param("captchaToken", "rejected-token"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Captcha check failed. A new question has been issued."));
-
-        String[] cap7 = freshCaptcha();
+                .andExpect(jsonPath("$.message").value("Captcha check failed. Please try again."));
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "not-an-email")
@@ -212,29 +178,22 @@ class AuthFlowMockMvcTest {
                         .param("firstName", "")
                         .param("password", "123")
                         .param("passwordConfirm", "123")
-                        .param("captchaId", cap7[0])
-                        .param("captchaAnswer", cap7[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
-
-        String[] cap8 = freshCaptcha();
         mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "ana@mail.com")
                         .param("password", "password123")
-                        .param("captchaId", cap8[0])
-                        .param("captchaAnswer", cap8[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isForbidden());
 
         enableAnaDirectly();
-
-        String[] cap9 = freshCaptcha();
         String cookie = mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "ana@mail.com")
                         .param("password", "password123")
-                        .param("captchaId", cap9[0])
-                        .param("captchaAnswer", cap9[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.user.username").value("ana"))

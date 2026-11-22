@@ -9,9 +9,11 @@ import { ProfileWidget } from '../../ui/profile-widget/profile-widget';
 import { GuideNotes } from '../../ui/guide-notes/guide-notes';
 import { MyCourseResponse } from '../../auth/auth.models';
 
+import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
+
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, Button, ErrorSlip, ProfileWidget, GuideNotes],
+  imports: [RouterLink, Button, ErrorSlip, ProfileWidget, GuideNotes, InfinityLoader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mx-auto mt-8 max-w-6xl px-4">
@@ -36,7 +38,9 @@ import { MyCourseResponse } from '../../auth/auth.models';
       </div>
 
       @if (loading()) {
-        <p class="mt-10 text-sm text-muted">{{ t('dashboard.loading') }}</p>
+        <div class="mt-10">
+          <app-infinity-loader [label]="t('dashboard.loading')" />
+        </div>
       } @else if (courses().length === 0) {
         <div class="mx-auto mt-10 max-w-xl rounded-xl border border-dashed border-line bg-surface p-10 text-center">
           <p class="text-base font-medium text-ink">{{ t('dashboard.emptyTitle') }}</p>
@@ -92,7 +96,7 @@ export class DashboardPage {
       return;
     }
     if (u.role === 'ADMIN_ASSISTANT') {
-      this.router.navigate(['/payments']);
+      this.router.navigate(['/admin/payments']);
       return;
     }
     this.loadCourses();

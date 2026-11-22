@@ -60,6 +60,12 @@ public class PaymentProofController {
         return paymentProofService.pendingQueue();
     }
 
+    @Operation(summary = "The trainer's own payments (Trainer role only; scoped to their courses).")
+    @GetMapping("/trainer")
+    public List<PaymentProofResponse> trainerPayments() {
+        return paymentProofService.paymentsForTrainer(requireTrainerId());
+    }
+
     @Operation(summary = "Approve a proof (Admin_Assistant only).")
     @PostMapping("/{id}/approve")
     public PaymentProofResponse approve(@PathVariable Long id) {
@@ -81,11 +87,10 @@ public class PaymentProofController {
         requireQueueViewer();
         PaymentProof proof = proofRepository.findById(id)
                 .orElseThrow(ProofNotFoundException::new);
-        Resource file = receiptFileStore.resolve(proof.getFileUrl());
-        String contentType = receiptFileStore.probeContentType(proof.getFileUrl());
+        ReceiptFileStore.StoredReceipt receipt = receiptFileStore.open(proof.getFileUrl());
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(contentType))
-                .body(file);
+                .contentType(MediaType.parseMediaType(receipt.contentType()))
+                .body(receipt.resource());
     }
 
     private Long requireSubmitterId() {
@@ -119,5 +124,18 @@ public class PaymentProofController {
         if (!isAssistant) {
             throw new NoAccessGrantedException();
         }
+    }
+
+    private Long requireTrainerId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof Long)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated.");
+        }
+        boolean isTrainer = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_TRAINER"));
+        if (!isTrainer) {
+            throw new NoAccessGrantedException();
+        }
+        return (Long) auth.getPrincipal();
     }
 }

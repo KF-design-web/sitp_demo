@@ -38,3 +38,8 @@ build/
 /logs/
 
 /receipts/
+
+/.env
+/.tools/
+/.s3-data/
+.s3data/

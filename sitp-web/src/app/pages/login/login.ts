@@ -82,7 +82,7 @@ export class LoginPage {
   readonly verifiedNow = signal(false);
   readonly walkedFromDetail = signal(false);
 
-  captchaPair: { id: string; answer: string } = { id: '', answer: '' };
+  captchaToken = '';
 
   constructor() {
     this.route.queryParamMap.subscribe((q) => {
@@ -118,8 +118,8 @@ export class LoginPage {
     return this.langService.tApiError(msg);
   }
 
-  onCaptcha(pair: { id: string; answer: string }): void {
-    this.captchaPair = pair;
+  onCaptcha(token: string): void {
+    this.captchaToken = token;
   }
 
   onSubmit(): void {
@@ -130,7 +130,7 @@ export class LoginPage {
       this.form.markAllAsTouched();
       return;
     }
-    if (!this.captchaPair.id || !this.captchaPair.answer) {
+    if (!this.captchaToken) {
       this.captchaInvalid.set(true);
       return;
     }
@@ -140,15 +140,16 @@ export class LoginPage {
     this.authService.login({
       email: email.trim().toLowerCase(),
       password,
-      captchaId: this.captchaPair.id,
-      captchaAnswer: this.captchaPair.answer,
+      captchaToken: this.captchaToken,
     }).subscribe({
       next: (res) => {
         this.session.setUser(res.user);
-        // A fresh login means a fresh guide-notes pass (the note is once per login, per #180b).
         sessionStorage.removeItem('sitp.guide.dismissed');
-        // Trainers land in their studio; everyone else on their courses dashboard.
-        this.router.navigate([res.user.role === 'TRAINER' ? '/trainer' : '/dashboard']);
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+        const safeReturn = returnUrl && returnUrl.startsWith('/') ? returnUrl : null;
+        void this.router.navigateByUrl(
+          safeReturn ?? (res.user.role === 'TRAINER' ? '/trainer' : '/my-learning')
+        );
       },
       error: (err: { status?: number; error?: { message?: string } }) => {
         this.submitting.set(false);

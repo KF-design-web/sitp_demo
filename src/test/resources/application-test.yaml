@@ -21,3 +21,7 @@ app:
     enabled: false  # tests: codes stay in the console, no SMTP attempt
   receipts:
     dir: ${java.io.tmpdir}/sitp-test-receipts  # tests: receipts land in temp, never the repo
+  recaptcha:
+    verify: false  # tests: no Google round-trip; the real default is true
+  storage:
+    enabled: false  # tests: no S3 server; the honest 503 fallback is what gets pinned

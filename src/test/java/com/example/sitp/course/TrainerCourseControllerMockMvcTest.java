@@ -4,7 +4,6 @@ import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
@@ -20,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +29,10 @@ import java.math.BigDecimal;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,8 +63,6 @@ class TrainerCourseControllerMockMvcTest {
     @Autowired
     private SessionRepository sessionRepository;
 
-    @Autowired
-    private CaptchaChallengeRepository captchaChallengeRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -68,10 +70,10 @@ class TrainerCourseControllerMockMvcTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+
     private void cleanTables() {
         redeemableCodeRepository.deleteAll();
         sessionRepository.deleteAll();
-        captchaChallengeRepository.deleteAll();
         chapterRepository.deleteAll();
         courseRepository.deleteAll();
         userRepository.deleteAll();
@@ -103,31 +105,18 @@ class TrainerCourseControllerMockMvcTest {
     private Chapter chapterFor(Course course, String title, int position) {
         return chapterRepository.save(Chapter.builder()
                 .title(title)
-                .videoUrl("bunny-ref-" + position)
+                .videoUrl("video-ref-" + position)
                 .position(position)
                 .course(course)
                 .build());
     }
 
-    private String[] freshCaptcha() throws Exception {
-        String body = mockMvc.perform(get("/api/auth/captcha"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String id = body.replaceAll(".*\"id\":(\\d+).*", "$1").trim();
-        var challenge = captchaChallengeRepository.findById(Long.parseLong(id)).orElseThrow();
-        String[] parts = challenge.getQuestion().split(" ");
-        String answer = String.valueOf(Integer.parseInt(parts[0]) + Integer.parseInt(parts[2]));
-        return new String[]{id, answer};
-    }
-
     private jakarta.servlet.http.Cookie loginAndGrabCookie(String email) throws Exception {
-        String[] cap = freshCaptcha();
         String setCookie = mockMvc.perform(post("/api/auth/login")
                         .contentType(FORM)
                         .param("email", email)
                         .param("password", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -136,7 +125,6 @@ class TrainerCourseControllerMockMvcTest {
         return new jakarta.servlet.http.Cookie(nameAndValue[0], nameAndValue[1]);
     }
 
-    // ----- create -----
 
     @Test
     void anonymousCreate_earnsTheBuildingsLock_401() throws Exception {
@@ -203,7 +191,6 @@ class TrainerCourseControllerMockMvcTest {
                 .andExpect(jsonPath("$.message").value(containsString("Title is required.")));
     }
 
-    // ----- list -----
 
     @Test
     void myCreatedCourses_200_onlyTheCallersOwnRows() throws Exception {
@@ -231,7 +218,6 @@ class TrainerCourseControllerMockMvcTest {
                 .andExpect(jsonPath("$.message").value("Access denied."));
     }
 
-    // ----- the owner's library door -----
 
     @Test
     void trainerCourseDetail_ownerReadsEpisodes_200_withoutAnyRedeemableCode() throws Exception {
@@ -262,7 +248,6 @@ class TrainerCourseControllerMockMvcTest {
                 .andExpect(jsonPath("$.message").value("This course belongs to another trainer."));
     }
 
-    // ----- episodes -----
 
     @Test
     void addEpisode_owner_201_positionAutoAppendsLast() throws Exception {
@@ -322,7 +307,6 @@ class TrainerCourseControllerMockMvcTest {
                 .andExpect(jsonPath("$.message").value("Course not found."));
     }
 
-    // ----- update -----
 
     @Test
     void updateOwnCourse_200_theStudioFieldsRoundTrip() throws Exception {
@@ -377,7 +361,6 @@ class TrainerCourseControllerMockMvcTest {
                 .andExpect(jsonPath("$.message").value("Course not found."));
     }
 
-    // ----- delete -----
 
     @Test
     void deleteOwnCourse_204_andItsChaptersGoWithIt() throws Exception {
@@ -425,7 +408,6 @@ class TrainerCourseControllerMockMvcTest {
                 .andExpect(jsonPath("$.message").value("This course belongs to another trainer."));
     }
 
-    // ----- episode update / delete doors -----
 
     @Test
     void updateOwnEpisode_200() throws Exception {

@@ -5,16 +5,19 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../auth/auth.service';
 import { SessionService } from '../../core/session.service';
 import { LangService } from '../../core/lang.service';
+import { ToastService } from '../../core/toast.service';
 import { Button } from '../button/button';
 import { TextField } from '../text-field/text-field';
+import { PictureUpload } from '../picture-upload/picture-upload';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 @Component({
   selector: 'app-profile-widget',
-  imports: [Button, TextField, ReactiveFormsModule],
+  imports: [Button, TextField, PictureUpload, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:click)': 'close()',
@@ -104,6 +107,11 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
                 [label]="t('dashboard.editPictureUrl')"
                 [hint]="t('dashboard.editPictureUrlHint')"
               />
+              <app-picture-upload
+                [currentUrl]="pictureUrl()"
+                (uploaded)="onPictureUploaded($event)"
+                (removed)="onPictureRemoved()"
+              />
               <div class="flex gap-2">
                 <app-button type="submit" compact [loading]="saving()">
                   {{ t('dashboard.saveProfile') }}
@@ -128,6 +136,7 @@ export class ProfileWidget {
   private authService = inject(AuthService);
   private session = inject(SessionService);
   private langService = inject(LangService);
+  private toast = inject(ToastService);
   private fb = inject(NonNullableFormBuilder);
 
   readonly user = this.session.user;
@@ -143,6 +152,13 @@ export class ProfileWidget {
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(30)]],
     profilePictureUrl: [''],
   });
+
+  private readonly pictureUrlChanges = toSignal(
+    this.editForm.controls.profilePictureUrl.valueChanges,
+    { initialValue: this.editForm.controls.profilePictureUrl.value },
+  );
+
+  readonly pictureUrl = computed(() => (this.pictureUrlChanges() ?? '').trim());
 
   readonly fullName = computed(() => {
     const u = this.user();
@@ -207,6 +223,18 @@ export class ProfileWidget {
     this.error.set(false);
   }
 
+  onPictureUploaded(url: string): void {
+    this.avatarFailed.set(false);
+    this.editForm.patchValue({ profilePictureUrl: url });
+    this.saveProfile();
+  }
+
+  onPictureRemoved(): void {
+    this.avatarFailed.set(false);
+    this.editForm.patchValue({ profilePictureUrl: '' });
+    this.saveProfile();
+  }
+
   saveProfile(): void {
     this.message.set('');
     this.error.set(false);
@@ -227,12 +255,13 @@ export class ProfileWidget {
         this.session.setUser(updated);
         this.saving.set(false);
         this.editing.set(false);
-        this.message.set(this.t('dashboard.profileSaved'));
+        this.toast.success(this.t('toast.profileSaved'));
       },
       error: () => {
         this.saving.set(false);
         this.message.set(this.t('dashboard.profileError'));
         this.error.set(true);
+        this.toast.error(this.t('toast.profileFailed'));
       },
     });
   }
