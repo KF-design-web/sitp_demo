@@ -1,128 +1,181 @@
 # PROJECT_CONTEXT.md
 
+> **Refreshed 2026-11-11 (R1 close).** Supersedes the pre-R1 text that still
+> described the maths captcha, Bunny Stream and MinIO. The canonical position is
+> `notes/general/ROADMAP.md` (R1–R8); this file is the router to the code.
+
 ## 1. Purpose
 Corporate e-learning platform (SITP) for a company in Cameroon. Two audiences: **interns** (free, time-boxed access) and **outsiders** (paid per course, lifetime ownership). Built as a deliberate Spring Boot practice project — architecture reasoning is a goal, not just code.
 
 ## 2. Stack & Versions
 - **Java 17**, Spring Boot 4.1.1 (Maven, `mvnw`)
 - Spring Data JPA, Spring Security, Spring Mail, springdoc-openapi 3.1.1
+- **AWS SDK v2 (`s3`)** against any S3-compatible bucket (rclone locally, managed S3 in production)
 - PostgreSQL (`sitp_demo`); H2 in-memory for tests
 - Lombok (`@Getter/@Setter/@Builder` on all entities/DTOs)
 - Frontend: Angular 21 + Tailwind 4 in `sitp-web/` (separate, proxy to `:8080`)
 
 ## 3. Architecture
-**Package-by-feature** (vertical slices). Each feature owns its full stack: `model/`, `repository/`, `service/`, `controller/`, `dto/`, `exception/`. `common/` holds cross-cutting machinery (error shape, video seam, code generator).
+**Package-by-feature** (vertical slices). Each feature owns its full stack: `model/`, `repository/`, `service/`, `controller/`, `dto/`, `exception/`. `common/` holds cross-cutting machinery (error shape, storage seam, secure code generator).
 
 **Auth flow:** `SessionAuthFilter` (custom `OncePerRequestFilter`) reads `sitp_session` cookie → `AuthService.resolveSessionUser(token)` → sets `SecurityContext` with principal = `Long userId` + `ROLE_<enum>`. Stateless (no HTTP sessions). CSRF disabled. Single active session per user (login invalidates prior sessions).
 
 **Data flow:** Controller → Service (`@Transactional`) → JPA Repository → PostgreSQL. DTOs are immutable records/built via `fromEntity`. Entities use `@Builder` + Lombok.
 
-**Email:** `EmailSender` interface with two impls — `ConsoleEmailSender` (default, `app.mail.enabled=false`) and `GmailEmailSender` (`@ConditionalOnProperty`). Verification codes are 6-digit, BCrypt-hashed, 15-min TTL.
+**Captcha (R1, 2026-11-10):** Google **reCAPTCHA v2 checkbox**. `RecaptchaService` verifies the token server-side against Google's `siteverify`; `app.recaptcha.verify=true` is the production default and **fails the boot** if the site or secret key is blank; the test profile sets `verify=false`. The browser gets the public site key from `GET /api/auth/captcha-config` and sends `captchaToken` on register and login. The arithmetic `CaptchaChallenge` entity/doors were deleted.
 
-**Captcha:** `CaptchaService` issues math challenges (BCrypt-hashed answer, 10-min TTL, single-use). Required on register + login.
+**Storage (R1, 2026-11-10):** `StorageProperties` + a plain S3 client (AWS SDK v2). The bucket is **private**; the app reads pictures back through its own public door `GET /api/media/pictures/**` (30-day cache). `S3PictureStorageService` stores pictures under `pictures/`; `UnavailablePictureStorageService` answers an honest **503** when storage is off. Episode files use the same bucket under `videos/`, read through `GET /api/media/videos/**` with HTTP **Range** (206) so seeking and fullscreen work. `ReceiptFileStore` writes payment receipts under `receipts/` when storage is on, keeps the local disk when off, and reads a legacy disk file **first** so old rows keep working. Nothing in the domain code knows the vendor: `STORAGE_ENDPOINT` + keys + bucket are the only differences between a laptop (`rclone serve s3`), a VPS, R2 or B2. An unreachable S3 at boot is now a **warning**, not a startup failure: the app boots and uploads answer **502** until the storage server returns.
+
+**Video (R1):** every Bunny/video storage seam was deleted. `Chapter.videoUrl` is a plain reference string again, waiting for **R6 (YouTube)**; the trainer's video-link input and library link line are hidden until then (column and old data kept).
+
+**Email:** `EmailSender` interface with two impls — `ConsoleEmailSender` (default, `app.mail.enabled=false`) and `GmailEmailSender` (`@ConditionalOnProperty`). Verification codes are 6-digit, BCrypt-hashed, 15-min TTL. A failed send never rolls back a signup: the undelivered code is retired and the user can call `resend-verification` immediately.
 
 ## 4. Folder Structure
-- `src/main/java/com/example/sitp/auth/` — register, login, logout, session, captcha
-- `.../user/` — User entity, Role/AccountType/Gender/Track enums, UserRepository
-- `.../course/` — Course, Chapter, Audience enum, CourseAccessGuard, catalog + detail
-- `.../access/` — Session, RedeemableCode, RedeemableCodeStatus, code generation/redemption
+- `src/main/java/com/example/sitp/auth/` — register, login, logout, session, reCAPTCHA
+- `.../user/` — User entity, Role/AccountType/Gender/Track enums, UserRepository, profile edit
+- `.../course/` — Course, Chapter, Audience enum, CourseAccessGuard, catalog + detail + trainer studio
+- `.../access/` — Session, RedeemableCode, RedeemableCodeStatus, code generation/redemption/revoke
 - `.../verification/` — email verification, password reset, VerificationCode, EmailSender
-- `.../common/` — ErrorResponse, GlobalExceptionHandler, SecureCodeGenerator, VideoStorageService, OpenApiConfig
-- `src/test/java/...` — MockMvc integration tests + repository tests (H2)
-- `sitp-web/` — Angular 21 frontend (waves 1–3 closed)
-- `notes/` — living project memory: `SESSION-MEMORY.md` (snapshot, overwritten each session), `PROMPT-HISTORY.md` (append-only dev-prompt diary), `GIT-RULES.md` (locked commit/push law), `ARCHITECTURE.md` (locked decisions), `TODO.md` (slice ladder), per-slice folders
-- `SITP-Docs/` — original contract (requirements, api-spec, ai-context)
+- `.../payment/` — PaymentProof, receipt store, submit/queue/approve/reject/receipt doors
+- `.../media/` — picture + episode-video upload, public read doors (video range-capable), services and DTOs
+- `.../common/` — ErrorResponse, GlobalExceptionHandler, SecureCodeGenerator, StorageProperties, PictureStorageService, OpenApiConfig
+- `src/test/java/...` — MockMvc integration tests + service/repository tests (H2)
+- `sitp-web/` — Angular 21 frontend
+- `notes/` — living project memory: `notes/general/ROADMAP.md` (canonical position), `SESSION-MEMORY.md` (snapshot, overwritten each session), `PROMPT-HISTORY.md` (append-only diary), `GIT-RULES.md` (locked commit/push law), `ARCHITECTURE.md` (locked decisions), `VISION-SYNC.md` (ledger), `REVAMP-QUESTIONS.md` / `FOLLOWUP-QUESTIONS.md` (gates), per-slice folders
+- `SITP-Docs/` — original contract (requirements, api-spec, ai-context) plus `revamp-plan.md`
 
 ## 5. Core Entities
 - **User**: id, email (unique), username (unique, lowercase), passwordHash, role (BOSS/TRAINER/ADMIN_ASSISTANT/TRAINEE), accountType (INTERN/OUTSIDER), firstName, lastName, phoneNumber?, address?, country?, gender?, birthdate?, profilePictureUrl?, enabled (default false), createdAt, updatedAt
 - **Session**: id, user (ManyToOne), token (unique), active (default true), expiresAt
-- **Course**: id, title, description, price (BigDecimal), targetAudience (INTERN/OUTSIDER)
-- **Chapter**: id, title, videoUrl, position, course (ManyToOne)
+- **Course**: id, title, description?, labels?, thumbnailUrl?, price (BigDecimal, nullable), targetAudience (INTERN/OUTSIDER), trainer (ManyToOne, nullable — pre-slice + Boss-unassigned courses)
+- **Chapter**: id, title, description?, labels?, thumbnailUrl?, videoUrl?, position, course (ManyToOne)
 - **RedeemableCode**: id, code (unique), course (ManyToOne), claimant (ManyToOne?), validityDays?, status (ACTIVE/REVOKED), redeemedAt?, createdAt
 - **VerificationCode**: id, username, purpose (VERIFY_EMAIL/RESET_PASSWORD), codeHash, expiresAt, used, createdAt
-- **CaptchaChallenge**: id, question, answerHash, expiresAt, used, createdAt
+- **PaymentProof**: id, uploader (User), course, linkedCode? (RedeemableCode), fileUrl (relative key: `receipts/<uuid>-<name>` or a legacy disk name), amount (BigDecimal), paymentMethod (free String), status (PENDING/APPROVED/REJECTED), decidedAt?, createdAt
 
 ## 6. Key Endpoints
+All POST/PUT bodies are **form-urlencoded** unless marked multipart.
+
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/auth/register` | Form-urlencoded. Creates disabled user, sends email code. |
-| POST | `/api/auth/login` | Form-urlencoded. Validates captcha + creds, sets `sitp_session` cookie. |
-| GET | `/api/auth/captcha` | Returns `{id, question}` math challenge. |
-| GET | `/api/auth/me` | Current user from session cookie. |
-| POST | `/api/auth/logout` | Invalidates session, clears cookie. |
-| GET | `/api/captcha` | Same as auth/captcha (public). |
-| POST | `/api/verification/verify-email` | Form. Enables user after code check. |
-| POST | `/api/verification/forgot-password` | Form. Sends reset code (silent if email unknown). |
-| POST | `/api/verification/reset-password` | Form. Resets password, invalidates sessions. |
-| GET | `/api/courses` | Public catalog. Price only if authenticated. |
-| GET | `/api/courses/{id}` | Detail + chapters. Requires redeemable code access. |
-| GET | `/api/courses/mine` | The logged-in user's courses (from their claimed codes). |
-| POST | `/api/codes?courseId&count` | Generate codes (BOSS/ADMIN_ASSISTANT only). |
-| POST | `/api/codes/{code}/redeem` | Redeem code → grants course access. |
-| POST | `/api/codes/{code}/revoke` | Revoke code (BOSS/ADMIN_ASSISTANT only) — one row edit ACTIVE→REVOKED, claimant/redeemedAt untouched. |
-| POST | `/api/courses/trainer` | Trainer-only create (form: title, description?, targetAudience, price?) → 201; trainer set from principal. |
-| GET | `/api/courses/trainer/mine` | Trainer's own courses only (Trainer role). |
-| PUT | `/api/courses/{id}` | Trainer updates OWN course (Trainer role + owner-only) — title/description/labels/thumbnailUrl/price ONLY, `targetAudience` not editable. |
-| DELETE | `/api/courses/{id}` | Trainer deletes OWN course — 409 while redeemable codes exist for it; deletes its chapters first. |
-| GET | `/api/courses/trainer/{id}` | Trainer reads OWN course detail + episodes WITHOUT needing a redeemable code (the studio's library view). |
-| POST | `/api/courses/{id}/chapters` | Trainer adds an episode to OWN course — title/description/labels/videoUrl/thumbnailUrl/position (position auto-appends last). 201. |
+| POST | `/api/auth/register` | Form: email, username, password, passwordConfirm, firstName, lastName, phoneNumber?, address?, country?, gender?, birthdate?, captchaToken. Creates disabled user, sends email code. Always 201; header `X-Verification-Mail: sent|failed`. |
+| POST | `/api/auth/login` | Form: **email**, password, captchaToken. Validates reCAPTCHA + creds, sets `sitp_session` cookie. |
+| GET | `/api/auth/captcha-config` | Public. Returns `{siteKey}` for the Angular reCAPTCHA widget. |
+| GET | `/api/auth/me` | Current user from session cookie (401 if dead/absent). |
+| POST | `/api/auth/logout` | Invalidates session, clears cookie → 204. |
+| POST | `/api/verification/verify-email` | Form: username, code. Enables the user **and signs them in** (sets `sitp_session`) → 204. |
+| POST | `/api/verification/resend-verification` | Form: username. Fresh code; 404 unknown/already verified, 429 within 60 s of the last code. |
+| POST | `/api/verification/forgot-password` | Form: email. Sends reset code; always 204 (unknown email or failed send stay silent). |
+| POST | `/api/verification/reset-password` | Form: username, code, newPassword, newPasswordConfirm. Resets password, invalidates sessions → 204. |
+| POST | `/api/users/me` | Form profile edit for the logged-in user → 200 updated `UserResponse`. |
+| GET | `/api/courses` | Public catalog — **APPROVED courses only** (`status`/null legacy ⇒ APPROVED). Price only if authenticated (`priceVisible`). |
+| GET | `/api/courses/mine` | The logged-in user's courses (from claimed codes). |
+| GET | `/api/courses/{id}` | Detail + chapters. Public door requires auth and an **APPROVED** course (else 404); access guard: exact ACTIVE code, or an INTERN holding any unexpired INTERN-course code. Boss bypasses. 403 otherwise. |
+| POST | `/api/courses/trainer` | Trainer-only create (form: title, description?, targetAudience, price?) → 201, **PENDING**; trainer from principal. |
+| GET | `/api/courses/trainer/mine` | Trainer's own courses only (all statuses + `reviewNote`). |
+| GET | `/api/courses/trainer/{id}` | Trainer reads OWN course detail + episodes WITHOUT a redeemable code. |
+| PUT | `/api/courses/{id}` | Trainer updates OWN course — title/description/labels/thumbnailUrl/price ONLY; `targetAudience` not editable. **Q15=A:** title/description/labels/cover change ⇒ PENDING; price-only keeps the status. |
+| POST | `/api/courses/{id}/submit` | Trainer resubmits a REJECTED course ⇒ PENDING, clears the old reason; 409 when already APPROVED. |
+| DELETE | `/api/courses/{id}` | Trainer deletes OWN course — 409 while redeemable codes exist; deletes chapters first → 204. |
+| GET | `/api/admin/courses/review` | Publication queue (BOSS + ADMIN_ASSISTANT): PENDING courses with trainer name. 403 for anyone else. |
+| POST | `/api/admin/courses/{id}/approve` | BOSS/ADMIN_ASSISTANT approve a PENDING course ⇒ APPROVED (logged). |
+| POST | `/api/admin/courses/{id}/reject` | BOSS/ADMIN_ASSISTANT reject a PENDING course; form `reason` required (400 blank) ⇒ REJECTED + `reviewNote` (logged). |
+| POST | `/api/courses/{id}/chapters` | Trainer adds an episode to OWN course — title/description/labels/videoUrl?/thumbnailUrl?/position (auto-appends last) → 201. |
 | PUT | `/api/chapters/{id}` | Trainer updates an episode of OWN course (all fields incl. position). |
-| DELETE | `/api/chapters/{id}` | Trainer deletes an episode of OWN course — 204, no code-refusal (episodes never carry codes). |
+| DELETE | `/api/chapters/{id}` | Trainer deletes an episode of OWN course → 204. |
+| POST | `/api/codes?courseId&count&validityDays?` | Generate codes (BOSS/ADMIN_ASSISTANT only). Intern minting requires 1–3650 days; outsider mint forces lifetime (null). |
+| GET | `/api/codes?courseId` | List a course's codes (BOSS/ADMIN_ASSISTANT only). |
+| POST | `/api/codes/{code}/redeem` | Redeem code → grants course access. |
+| POST | `/api/codes/{code}/revoke` | Revoke (BOSS/ADMIN_ASSISTANT) — ACTIVE→REVOKED, claimant/redeemedAt untouched; re-revoke 409. |
+| POST | `/api/payment-proofs` | Multipart (file field `receipt`, plus courseId, amount, paymentMethod). OUTSIDER only → 201. Dup pending 409; intern course 403. |
+| GET | `/api/payment-proofs/pending` | Review queue. Admin_Assistant + Boss (Boss reads only). |
+| POST | `/api/payment-proofs/{id}/approve` | Admin_Assistant only → mints + claims a lifetime code in one transaction → 200. |
+| POST | `/api/payment-proofs/{id}/reject` | Admin_Assistant only → row REJECTED + all uploader sessions killed → 200. |
+| GET | `/api/payment-proofs/{id}/receipt` | Streams the stored receipt (Admin_Assistant + Boss only; buyer 403, anon 401). |
+| GET | `/api/payment-proofs/trainer` | Trainer's own money trail: every proof for a course they own, all statuses, newest first → 200. |
+| POST | `/api/media/pictures` | Multipart `file` (any authenticated member). JPG/PNG/WebP/GIF, 5 MB max → 201 `{url}`. 400 bad type/oversize; 503 "Picture upload is not configured." when storage is off. |
+| GET | `/api/media/pictures/{*objectPath}` | Public read door for stored pictures (30-day cache). |
+| POST | `/api/media/videos` | Multipart `file` (any authenticated member). MP4/WebM/OGG/MOV, 200 MB max → 201 `{url}`. 400 bad type/oversize; 503 "Video upload is not configured." when storage is off. |
+| GET | `/api/media/videos/{*objectPath}` | Public playback door; answers `Range` with **206 + Content-Range** (7-day cache). |
 
 ## 7. Conventions
 - **Naming**: packages lowercase, classes PascalCase, DTOs suffixed `Request`/`Response`, exceptions suffixed `Exception`.
-- **Error handling**: `GlobalExceptionHandler` (`@RestControllerAdvice`) maps domain exceptions → `ErrorResponse(status, message, timestamp)`. All exceptions are bare `RuntimeException` subclasses (no fields).
+- **Error handling**: `GlobalExceptionHandler` (`@RestControllerAdvice`) maps domain exceptions → `ErrorResponse(status, message, timestamp)`. All domain exceptions are bare `RuntimeException` subclasses (no fields).
 - **DTO pattern**: Immutable, `@Getter @Builder`, static `fromEntity(entity)` factory. Records for simple shapes (ErrorResponse).
-- **Auth approach**: Session cookie (`sitp_session`, HttpOnly, Secure, SameSite=Lax, 7-day). Principal is `Long userId`. Roles as `ROLE_<ENUM>`.
-- **Validation**: Jakarta `@Valid @ModelAttribute` on form DTOs. Custom setters normalize (trim/lowercase) email + username.
+- **Auth approach**: Session cookie (`sitp_session`, HttpOnly, Secure, SameSite=Lax, 7-day). Principal is `Long userId`. Roles as `ROLE_<ENUM>`. **Login is by email**, not username.
+- **Validation**: Jakarta `@Valid @ModelAttribute` on form DTOs. Custom setters normalize (trim/lowercase) email + username. `captchaToken` is `@NotBlank` on register/login.
+- **Storage**: one seam (`PictureStorageService`) + `ReceiptFileStore`; both take `StorageProperties`; a missing/disabled storage never half-works — it answers 503 or falls back to disk, never silently drops bytes.
 - **Code style**: Constructor injection (no `@Autowired`). `@Transactional` on service write methods. Lombok for boilerplate.
 
 ## 8. Important Decisions
 - **Session over JWT** (locked): simpler revocation, no token storage on client.
 - **Users born disabled**: email verification required before login. `AccountDisabledException` if not enabled.
+- **Verification signs you in (2026-11-17)**: a correct email code enables the account **and** opens its session (`AuthService.openSession`; `SessionCookie` is the one cookie law for login, verification and logout) — the new member lands inside My learning instead of retyping the password. A wrong code mints no session (pinned).
 - **Single active session**: login calls `invalidateByUserId` — financial anti-sharing measure.
 - **Price visibility**: `priceVisible` flag in DTOs; price null for anonymous. Frontend never guesses.
-- **Course detail access** (0d landed 2026-10-13): `CourseAccessGuard` checks `RedeemableCode`. Two halves — (1) exact: a claimed ACTIVE code covering THIS course (0f: expiry computed at read from `redeemedAt` + `validityDays`; a null `validityDays` = the deliberate lifetime null); (2) intern (0d): an INTERN holding ONE unexpired claimed code over an INTERN-targeted course opens EVERY INTERN-targeted course; an OUTSIDER only the exact course. No cover → `NoAccessGrantedException` (403). Intern minting REQUIRES a validity in days (1–3650, 0e); outsider mint forces the null.
-- **Revoke door + duplicate law (0g, landed 2026-10-15):** revoke = one row edit ACTIVE→REVOKED (claimant/redeemedAt stay — the crossed-out row history); the claimant loses access at read (guard scores ACTIVE only). Re-revoking refuses 409 "This code was revoked." Duplicate redeem: an OUTSIDER claiming a code for a course they already access-hold → 409 `CourseAlreadyHeldException` ("You already have access to this course.", code NOT burned); an INTERN claiming again is ALLOWED (renewal semantics, requirements §3).
-- **Trainer CRUD doors (0a–0e answers → code, Phase A 2026-10-15 + Phase B/C 2026-10-20):** `Course.trainer` (`@ManyToOne`, nullable — pre-slice courses + Boss-unassigned). Create/list/update/delete doors are TRAINER-role-only (`requireTrainerId` → else 403); writes are owner-only via `getCourseForTrainer` (Phase A's `findByTrainerIdAndId` as the isolation verdict; unknown → 404) → `CourseOwnershipException` 403 "This course belongs to another trainer." Update does NOT touch `targetAudience` (audience drives codes — decision flagged). Delete refuses 409 `CourseDeletionBlockedException` "This course has codes handed out and cannot be deleted yet." while `findByCourseId` returns rows (never crashes the FK — the crossed-out-rows law), else wipes the course's chapters then the course (204).
-- **The TRAINER STUDIO (the Slice-6 correction, #161 2026-10-21, the developer's direction: "like a YouTube account — add a video, library, delete them, description, labels, thumbnails"):** the original UI phase (the old "grid + form" plan, since renumbered Phase D) was too small — re-scoped as the trainer studio and shipped WITH the slice. DECISIONS (all answered): video = URL-paste today on `Chapter.videoUrl` (real upload rides the Bunny Stream seam later — the developer: "all of them will go to bunny"; the field feeds both paste and, later, upload) · labels = free-text trainer-typed comma strings on BOTH `Course` + `Chapter` (rendered as pills) · thumbnails = BOTH (`Course.thumbnailUrl` cover + `Chapter.thumbnailUrl` episode cover) · route = dedicated `/trainer` studio + `/trainer/courses/:id` library (TRAINER-only header link; client-side role guard). Episode doors are owner-only through the same ownership law; `Chapter` also grew `description`. The owner course-detail door `GET /api/courses/trainer/{id}` exists because the public detail door demands a redeemable code the owner shouldn't need for their own content.
-- **Video storage**: `VideoStorageService` interface + `InMemoryVideoStorageService` stub. Bunny Stream planned Slice 6. **Real profile-picture upload waits for the Bunny part too** (2026-10-15 decision): pictures ride the video storage seam (one account/one env-var set for both); when Bunny's turn comes, research Bunny picture-vs-video hosting + costs BEFORE wiring; `profilePictureUrl` column + URL-based avatar unchanged; local-disk (no signup) is the fallback if pictures are wanted sooner.
+- **Course detail access** (0d / 0f): `CourseAccessGuard` checks `RedeemableCode`. Two halves — (1) exact: a claimed ACTIVE code covering THIS course (expiry computed at read from `redeemedAt` + `validityDays`; null `validityDays` = the deliberate lifetime null); (2) intern: an INTERN holding ONE unexpired claimed code over an INTERN-targeted course opens EVERY INTERN-targeted course; an OUTSIDER only the exact course. No cover → `NoAccessGrantedException` (403). Boss reads every course without a code (read-only; edit doors stay owner-only).
+- **Revoke door + duplicate law (0g, 2026-10-15):** revoke = one row edit ACTIVE→REVOKED (claimant/redeemedAt stay — the crossed-out row history); the claimant loses access at read. Re-revoking refuses 409 "This code was revoked." Duplicate redeem: an OUTSIDER claiming a course they already hold → 409 `CourseAlreadyHeldException` (code NOT burned); an INTERN claiming again is ALLOWED (renewal).
+- **Trainer CRUD doors + studio (2026-10-15 → 2026-10-21):** create/list/update/delete are TRAINER-only (`requireTrainerId` → else 403); writes are owner-only via `getCourseForTrainer` (unknown → 404) → `CourseOwnershipException` 403 "This course belongs to another trainer." Update never touches `targetAudience`. Delete refuses 409 `CourseDeletionBlockedException` while any code exists, else wipes chapters then the course. Episode doors use the same law. Labels are free-text comma strings on Course + Chapter; thumbnails both. The owner detail door `GET /api/courses/trainer/{id}` exists so the owner needs no redeemable code.
+- **R1 storage decision (2026-11-10, replaces Bunny):** S3-compatible **private** bucket through the AWS SDK. Two prefixes: `pictures/` and `receipts/`. Pictures are read through the app's public door; receipts only through the assistant/Boss-only download door. Off by default; the honest 503 keeps the UI truthful. Local dev uses `rclone serve s3`; production points the same `STORAGE_*` values at managed S3. The free MinIO edition is archived (binaries 410 Gone) — not the enterprise path.
+- **R1 receipts (Q3=B):** new receipts go into object storage under `receipts/`; legacy disk receipts remain readable (disk first, then S3); the buyer never gets a public receipt URL.
+- **R1 video (Q6=C):** all Bunny classes/config/tests deleted; `Chapter.videoUrl` kept as a plain reference for R6's YouTube links; the trainer video-link input and library link line are hidden, not removed.
+- **R1 captcha (item 4):** Google reCAPTCHA v2 replaces the arithmetic challenge. `verify=true` (default) refuses the request without a valid token and refuses to boot without keys; tests run `verify=false`. Google's **test key pair** is in `.env` today; real keys are required before the defence. Forgot-password is deliberately not reCAPTCHA-gated in R1. ⚠ **2026-11-11:** the developer reports the Angular widget does not render in the browser; the server-side proofs stand. Carried gap, deferred. **Resolved 2026-11-17:** the developer confirmed the widget renders and works on real keys.
+- **Palette (2026-11-13, D1-AMEND-3):** `--color-primary: #7C0594` (royal plum, dominant) with `--color-primary-dark: #5E0470` and `--color-primary-soft: #D0BBD5`; `--color-accent: #C8791B` (gold, complementary) with `--color-accent-dark: #8A4E0C` and `--color-accent-soft: #F6E7D2`. The R1 gold-primary state (item 7) is preserved in `UI-DECISIONS.md` as D1-AMEND-2.
+- **Brand slot (Q25, 2026-11-13):** `sitp-web/public/logo/sitp-logo.webp` (source `logo/Servoo_infinity.webp`) renders in the header via `ui/logo/logo.ts`; on image error the SITP wordmark is the fallback. The footer carries the confirmed full name **“Servoo Infinity Training Platform · SITP”**. Replacing the file swaps the mark with no code change.
+- **Landing copy (Q24, 2026-11-13):** the hero leads with the real-field promise, names university students and professionals, and makes **Browse courses** the primary CTA. No course counts, testimonials or partner logos render until real data exists. Boss-managed categories remain an R4 build item; live DB counts remain R7.
+- **R1 loader (item 10):** `InfinityLoader` (SVG lemniscate, reduced-motion aware) is wired into long actions; `tone="current"` lets buttons show it inline.
 - **OpenApiConfig**: Customizer converts `$ref` object query params to form request bodies (form-urlencoded endpoints).
 
 ## 9. Current State
-- **Done**: Slice 1 (Auth), Slice 2 (Catalog), Slice 3 (Detail + chapters), **Slice 4 CLOSED 2026-10-15 (revoke door + duplicate law landed; suite 89 green)**, UI waves 1–3, **Dashboard (profile + courses + edit-profile, #155 2026-10-14)**, **Slice 6 CLOSED 2026-10-22 (#164, commit `aee6e48`: trainer studio + robots, 128/128 at close)**, **Slice 5 CLOSED 2026-11-03 (#173: payment proofs A–F, code pushed in `8681610` + `415b049` + `39cc2fc`, suite 157/157, close walks live)**.
-- **Next on the ladder**: **Bunny Stream video — Slice 5 CLOSED 2026-11-03 (#173): Phases A/B/C landed 2026-10-22, the UI (Phase D: the locked-screen "I already paid" pane + the `/payments` assistant queue page + routing/i18n) landed 2026-11-02/03 (`8681610` + `415b049`), the robots landed 2026-11-03 (`39cc2fc`, 29 pins, suite 157/157), and the Phase F close walked LIVE (backend-run27: fresh outsiders registered through the real door → locked 403 → submit 201 → approve → course opens 200 with NO code; reject → `/me` 401 + sessions 0) — all code already pushed, `main == origin/main`, clean tree. Gate answered 2026-10-22 (ARCHITECTURE entry; TASKLIST in `notes/slice-5/`).** Bunny standing order: research picture-vs-video hosting + **costs BEFORE wiring**; pictures ride the same seam ("all of them will go to bunny").
-- **Ladder reordered**: Slice 6 (trainer) → Slice 5 (payments) → Bunny Stream video.
-- **Tech debt**: `Track` enum exists but unused (label-only by design). `VideoStorageService` is a passthrough stub. No progress tracking (out of scope MVP).
+- **Done:** old Slices 1–6, UI waves 1–3, and **R1 — Foundation** (items 1, 4, 7, 10) closed on **2026-11-11**: suite **183/183 BUILD SUCCESS**, `ng build` **0** at **482.96 kB**, `ng test` **2/2** (re-run 2026-11-11, exit 0), Bunny gone from `src/` and `sitp-web/`, DB scan clean (`%b-cdn%` = 0, `%bunny%` = 0), live walk green (picture 201→read 200 same bytes; 400 bad type/oversize; 401 anon; receipt under `receipts/` downloaded byte-identically by assistant/Boss, 403 buyer), plus the two owed proofs re-run 2026-11-11: **storage off → 503** "Picture upload is not configured." and **wrong reCAPTCHA secret → 400** "Captcha check failed. Please try again."
+- **R1 paperwork closed 2026-11-22:** the developer gave the word for the **two commits** (code+tests, then docs) and the **push** — Q34=C is spent.
+- **R2 — Backbone implemented 2026-11-12, ✅ closed 2026-11-16:** the full public/learner/trainer/admin route map, `authGuard`/`rolesGuard` (guest → `/login?returnUrl=…`, wrong role → `/403`), 403/404/500, toast host, breadcrumbs, collapsible studio/admin sidebar, and lazy `PlaceholderPage` empty states. Proof in `logs/r2-proofs-2026-11-12.txt`; the developer's role walk on 2026-11-16 found three shell inconsistencies (learner-only My learning, studio proportions, dropdown dismissal) — all fixed and re-proved live. `ng build` exit 0 at **535.96 kB**, `ng test` **8/8**.
+- **R3 — Entry implemented 2026-11-16, ✅ closed 2026-11-17:** register is a four-screen wizard (identity → password with live rules → robot check with review → check email) sharing one form model; login stays one step; forgot-password stays email → code + new password. Toasts cover profile/course/episode saves and deletes, code mint/revoke, picture upload, payment proof and payment decisions; blocking modals cover session expiry (401 → sign in with `returnUrl`) and API 5xx; field errors stay inline. `CaptchaField` shows a loading line until Google's script arrives. Proof: live wizard walk to step 3, forced-401 modal + redirect, forced-500 modal + close; `ng build` exit 0 at **559.07 kB** (warning ceiling 550→560 kB), `ng test` **8/8**, backend **190/190**. **2026-11-17:** verification now signs the member in — a correct code enables the account and mints the `sitp_session` cookie (same law as login); the page hydrates `/me` and lands on `/my-learning` (trainers → `/trainer`). Live probe: wrong code → 400 with no cookie, right code → 204 + cookie, and that cookie alone opened `/api/auth/me` 200. **Closed by the developer's real-mailbox walk on 2026-11-17** (user `naira`: account enabled, code used, session minted at verify time): register → code → verify landed inside with no second login. R3 is ✅.
+- **R4 — Trainer ✅ closed 2026-11-22:** `Course` gained `status` (`PENDING`/`APPROVED`/`REJECTED`) and `reviewNote`; the catalog + public detail show APPROVED only. **Q14=B** one publication queue for BOSS + ADMIN_ASSISTANT (`GET /api/admin/courses/review`, `POST …/approve`, `POST …/reject` with a required, logged reason); **Q15=A** content/curriculum edits send an approved course back to PENDING while price-only edits do not; **Q16=A** the trainer reads the rejection reason and resubmits (`POST /api/courses/{id}/submit`). Trainers get their own payments table (`GET /api/payment-proofs/trainer`, scoped to their courses). On the developer's direction the UI was rebuilt table-first: dashboard = compact stats + pending/payments tables; `/trainer/courses` = course table; course create/edit = full form page (`/trainer/courses/new`, `/:id/edit`) with cover upload + preview and a publication rail; episode add/edit = inline panel (no modal) with cover and video preview; `/admin/courses/review` = queue table with inline rejection reason. Q17=A learner notes are recorded but parked with the player (R6). Legacy rows backfilled APPROVED. Proof: backend **198/198**, `ng test` **8/8**, `ng build` **547.99 kB**; live probe on `:8080`: create→PENDING (catalog 6)→queue→approve→catalog 7→delete→6, and reject→reason read→resubmit→PENDING. **Closed by the developer's browser walk on 2026-11-22** (create→PENDING→hidden→approve→visible, rejection reason + resubmit, payments table). One cleanup with the verdict: the placeholder **Curriculum** card on the course form and its three i18n keys were removed — episodes live on the manage page, which the course table and dashboard already link to (`ng build` **548.14 kB**, `ng test` **8/8**). **2026-11-21 browser-walk fixes:** the shared picture uploader now shows the current image with **Change** and **Remove** (profile, course cover, episode cover); learner episode lists render the stored cover or YouTube's own `hqdefault` instead of the placeholder; course-detail is now a lazy route. `ng build` **548.36 kB**, `ng test` **8/8**.
+- **Q24/Q25 early implementation 2026-11-13:** landing hero/CTA and no-invented-numbers note, supplied logo in the header with wordmark fallback, footer full name, and a French sweep from “cours” to “Formation”. Proof: `logs/q24-q25-proof-2026-11-13.txt`; `ng build` exit 0 at **534.91 kB**, `ng test` **8/8**, screenshots `logs/q24-q25-home-2026-11-13.png` (EN) and `logs/q24-q25-home-fr-2026-11-13.png` (FR).
+- **Git (2026-11-22):** the developer's word arrived — two commits (code+tests, then docs) carry the whole R1–R4 + Q24/Q25 tree, and all six commits are pushed to `origin/main` (exact ref recorded in `SESSION-MEMORY.md`'s hash note). Tree clean.
+- **Resolved gap (2026-11-17):** the developer confirmed the widget works on real keys. Historic note (2026-11-11): the developer reported the Angular reCAPTCHA widget did not render in the browser; the server-side proofs stand. **Re-tested 2026-11-16:** the iframe renders in headless Chrome after Google's script arrives (~3–6 s) and `CaptchaField` now shows a loading line until then. If the browser still shows nothing after that line, the cause is network/keys. Local `.env` currently runs `STORAGE_ENABLED=true`; start rclone on `:9000` before uploading. The backend now boots even if rclone is down (one WARN, uploads 502).
+- **Next:** **R5 — Commerce** (payment-method dropdown, Q18–Q20) on the developer's word. R4 closed 2026-11-22 by the browser walk; R3 closed 2026-11-17 by the real-mailbox walk. The Q7–Q37 pass is answered and registered in `VISION-SYNC.md` §5.1; Q7=A route map, Q8=A dropped features, Q9=A admin scope, Q10=C top bar + studio/admin sidebar. Q24 landing content and Q25 logo path/full name were supplied on 2026-11-13 and implemented early the same day; **Q35=B keeps this file**. Q31 standards table and Q32 signatory remain R8 inputs.
+- **Tech debt:** `Track` enum exists but unused (label-only by design). No progress tracking (R8). Receipts/receipt-URL columns carry legacy disk names by design.
 
 ## 10. Session Tracking & Followups
 The project is **self-documenting across sessions** via `notes/`:
-- **`SESSION-MEMORY.md`** — living snapshot: where we stand, locked decisions, teaching-style contract. **Overwritten** at end of each session. Read FIRST every session.
-- **`PROMPT-HISTORY.md`** — append-only diary: every developer prompt verbatim + an Outcome line. Read its TAIL to recall where a disconnected session died.
-- **`GIT-RULES.md`** (locked 2026-10-07) — commit message style (one plain-English line, no project vocab, no footers/trailers), single-author rule, pre-push verification ritual, `--force-with-lease` policy, history-cleanup scripts in `logs/`. Standing exclusions: `mvnw`, `.md`.
-- **`ARCHITECTURE.md`** — "we decided, stop re-litigating" list. Read before ANY design discussion.
-- **`TODO.md`** — all slices in one line each; the project ladder.
-- **Per-slice folders** (`notes/slice-N/`) — each slice's tasklist, phases-preview, testing guide, Q&A. Append-only.
-- **`notes/SCENARIOS.md`** — the boss/trainer/intern test personas + the runnable scenarios (2026-10-21).
+- **`notes/general/ROADMAP.md`** — canonical position: R1–R8 ladder, what closes each row. Read FIRST.
+- **`notes/general/SESSION-MEMORY.md`** — living snapshot: where we stand, locked decisions, teaching-style contract. **Overwritten** at end of each session.
+- **`notes/general/PROMPT-HISTORY.md`** — append-only diary: every developer prompt verbatim + an Outcome line. Read its TAIL to recall where a disconnected session died.
+- **`notes/general/GIT-RULES.md`** — commit message style (one plain-English line, no project vocab, no footers/trailers), single-author rule, pre-push verification ritual, `--force-with-lease` policy. Standing exclusions: `mvnw`, `.md`.
+- **`notes/general/ARCHITECTURE.md`** — "we decided, stop re-litigating" list. Read before ANY design discussion.
+- **`notes/general/VISION-SYNC.md`** — R1–R8 ledger + reconciliation of the 15-item vision against locked decisions.
+- **`notes/general/REVAMP-QUESTIONS.md`** / **`FOLLOWUP-QUESTIONS.md`** — the two answer gates.
+- **Per-slice folders** (`notes/slice-N/`) — historical tasklists, previews, walks. Append-only.
+- **Root `ANSWER-SHEET-Q7-Q37.txt`** — the printable Q7–Q37 gate (lettered options + blanks).
+- **`notes/SCENARIOS.md`** — boss/trainer/intern test personas + runnable scenarios.
+- **`notes/general/IMAGE-STORAGE-DIARY.md`** — the picture/receipt storage walk (why S3 replaced Bunny, upload/read flow, config, failure edges, gotchas) for the development diary.
 
-**Followup mechanism:** each session starts by reading `SESSION-MEMORY.md` + tail of `PROMPT-HISTORY.md`; ends by overwriting `SESSION-MEMORY.md` and appending to `PROMPT-HISTORY.md`. Conflicts between code and `SITP-Docs/` are **flagged loudly** (⚠ REALITY FLAG), never silently resolved.
+**Followup mechanism:** each session starts by reading `ROADMAP.md` + `SESSION-MEMORY.md` + tail of `PROMPT-HISTORY.md`; ends by overwriting `SESSION-MEMORY.md` and appending to `PROMPT-HISTORY.md`. Conflicts between code and `SITP-Docs/` are **flagged loudly** (⚠ REALITY FLAG), never silently resolved.
 
 ## 11. Gotchas
-- **Form-urlencoded, not JSON**: All POST endpoints consume `application/x-www-form-urlencoded`. Use `@ModelAttribute`, not `@RequestBody`.
+- **Form-urlencoded, not JSON**: POST/PUT endpoints consume `application/x-www-form-urlencoded` (multipart for pictures/receipts). Use `@ModelAttribute`, not `@RequestBody`.
 - **Principal is `Long`**, not `User`. Cast: `(Long) auth.getPrincipal()`.
+- **Login takes `email`**, not username; both register and login require `captchaToken`.
+- **reCAPTCHA in tests**: the test profile sets `app.recaptcha.verify=false`, but a **blank** token still fails — pass any non-blank string. Google's test secret always passes, which is why the wrong-secret run is the real wiring proof.
+- **Storage in tests**: `application-test.yaml` forces `app.storage.enabled=false`. Without that, the context inherits `.env`'s `STORAGE_ENABLED=true` and every test tries `localhost:9000` (the #192 finding: 153 context errors).
+- **Storage server down at boot**: with `STORAGE_ENABLED=true`, an unreachable `STORAGE_ENDPOINT` used to abort the whole context (`SdkClientException` in `ensureBucketExists`). Since 2026-11-21 it logs one WARN and continues; picture/video/receipt operations answer **502** until the server is back. Start rclone first if you want uploads immediately.
 - **Tests use `@Transactional(NOT_SUPPORTED)`** + manual `cleanTables()` — each test wipes all tables.
 - **`ddl-auto: update`** in prod, `create-drop` in tests. No Flyway/Liquibase.
-- **Security permits** `/api/courses` (list) but **not** `/api/courses/{id}` — detail requires auth + code.
-- **Captcha is required** on register/login — tests must issue + verify captcha first.
+- **Security permits**: `/api/auth/register`, `/api/auth/login`, `/api/auth/captcha-config`, `/api/verification/**`, `GET /api/courses`, `GET /api/media/pictures/**`, `GET /api/media/videos/**`, Swagger. Everything else needs auth; `/api/courses/{id}` needs the access guard on top.
 - **Email codes are BCrypt-hashed** — cannot query plaintext. Console sender logs them.
-- **`/api/captcha` and `/api/auth/captcha`** are duplicates (both public).
+- **Receipts**: relative keys, never absolute paths. `ReceiptFileStore` reads a legacy disk file before S3 so pre-R1 rows keep working.
+- **`.env` is read by Spring** (`optional:file:.env[.properties]`), so storage/mail/reCAPTCHA keys survive terminal restarts. It is gitignored.
 
 ## 12. Key Smells & Signatures (things that look wrong but aren't)
-- **`RedeemableCodeService.computeAccessUntil`** returns a raw `String` (`"lifetime"`, or `"X days left"` for an intern claimant with a validity box — display contract, not a date). Expiry itself is computed per 0f at read (a null `validityDays` row = lifetime; intern rows never mint without one since #150).
+- **`RedeemableCodeService.computeAccessUntil`** returns a raw `String` (`"lifetime"`, or `"X days left"` for an intern claimant with a validity box — display contract, not a date). Expiry is computed at read (null `validityDays` = lifetime; intern rows never mint without one).
 - **`RegisterRequest.setEmail/setUsername`** trim + lowercase via custom setters — normalization happens at the DTO boundary, not in the service.
 - **`VerificationService`** uses `passwordEncoder.encode(codeHash)` for verification codes (BCrypt on 6-digit codes). Works but unusual — don't "fix" it to plain hashing without considering timing attacks.
-- **Repository signatures** to know exist: `RedeemableCodeRepository.findByClaimantIdAndCourseIdAndStatus` + `findByClaimantIdAndStatus` (both `List`-returning — 2026-10-13 #150: the old boolean `existsBy…` was replaced because the guard's intern half needs to SCORE time boxes per row; the two-active-codes duplicate case stays safe through `anyMatch`, never `Optional`), `VerificationCodeRepository.findFirstByUsernameIgnoreCaseAndPurposeAndUsedFalseOrderByCreatedAtDesc`, `SessionRepository.invalidateByUserId` (`@Modifying` bulk update).
+- **Repository signatures** to know: `RedeemableCodeRepository.findByClaimantIdAndCourseIdAndStatus` + `findByClaimantIdAndStatus` (both `List`-returning — the intern half needs to SCORE time boxes per row), `VerificationCodeRepository.findFirstByUsernameIgnoreCaseAndPurposeAndUsedFalseOrderByCreatedAtDesc`, `SessionRepository.invalidateByUserId` (`@Modifying` bulk update).
 - **`CourseService`** reads `SecurityContextHolder` directly (not method-param `Authentication`) — consistent pattern in this codebase.
+- **`ReceiptFileStore`** prefers the local disk file even when S3 is on — that is the legacy-compatibility law, not a bug.
+- **`PictureController.read`** serves any authenticated-free path under `pictures/`; the bucket stays private and this door is the only public read.
 
 ## 13. Representative Test Pattern
 ```java
@@ -135,20 +188,22 @@ class SomeControllerTest {
     // assertions via jsonPath / status().isXxx()
 }
 ```
-- H2 in-memory, `create-drop`, no SMTP (`app.mail.enabled=false`).
-- Captcha: issue via `CaptchaService` → answer the math → pass `captchaId` + `captchaAnswer`.
-- Auth: POST `/api/auth/login` → capture `sitp_session` cookie → send as `Cookie` header.
+- H2 in-memory, `create-drop`, no SMTP (`app.mail.enabled=false`), no S3 (`app.storage.enabled=false`), no Google round-trip (`app.recaptcha.verify=false`).
+- Captcha: pass any non-blank `captchaToken`.
+- Auth: POST `/api/auth/login` with the **email** → capture `sitp_session` cookie → send as `Cookie` header.
 
 ## 14. Frontend API Consumption (Angular)
 - **Proxy**: browser → `:4200` → `/api/*` proxied to `:8080`. Never call `:8080` directly from browser.
 - **Auth**: login POST form-urlencoded → store `sitp_session` cookie (HttpOnly, so JS can't read it) → send on every request via `withCredentials` / interceptor.
+- **Captcha**: `core/captcha`/`captcha-field` fetches `/api/auth/captcha-config`, renders the Google v2 widget, and sends its token.
+- **Media**: `core/media.service.ts` POSTs `FormData` to `/api/media/pictures` / `/api/media/videos`; `ui/picture-upload` and `ui/video-upload` are shared by profile, trainer cover and episode editor. `picture-upload` shows the current picture with **Change** and **Remove** (the parent owns the URL). Episode covers come from the YouTube thumbnail automatically (`core/video-thumbnail.ts`), a captured frame of an uploaded video, or a manual upload/link; learner episode lists render the stored cover first, then YouTube's own thumbnail.
 - **Errors**: backend returns `ErrorResponse {status, message, timestamp}` — Angular interceptor extracts `message` to display.
-- **Read `sitp-web/src/app/`** for service/interceptor/router details when working on frontend.
+- **Routes** (`app.routes.ts`, R2 map): public `''`, `login`, `register`, `verify-email`, `forgot-password`, `welcome`, `teach`, `courses`, `categories`, `categories/:slug`, `search`, `courses/:id`; learner `my-learning` (`dashboard` redirects), `learn/:courseId/:chapterId`, `certificates`, `payments`, `account/profile|security|notifications`, `profile/:username`; trainer `trainer`, `trainer/courses`, `trainer/courses/new`, `trainer/courses/:id`, `trainer/courses/:id/manage`, `trainer/performance|insights|payouts|communications`; admin `admin`, `admin/courses/review`, `admin/payments`, `admin/codes`, `admin/codes/create`, `admin/users`; errors `403`, `404`, `500`, `**`. Old `/codes` paths redirect into `/admin`. Guards: signed-in for learner screens; `TRAINER` for the studio; `BOSS`/`ADMIN_ASSISTANT` for admin; wrong role → `/403`, guest → `/login?returnUrl=…`. R2 screens that belong to later slices render `PlaceholderPage`, not dead links. The shared shell adds breadcrumbs, a collapsible studio/admin sidebar, and a toast host.
 
 ## 15. How to Run
 ```bash
 # Backend (needs PostgreSQL on :5432, db sitp_demo)
-./mvnw spring-boot:run
+./mvnw spring-boot:run   # current .env: STORAGE_ENABLED=true; start rclone first for uploads (boot works without it, uploads 502)
 
 # Tests (H2 in-memory, no external deps)
 ./mvnw test
@@ -157,7 +212,12 @@ class SomeControllerTest {
 npm install && npm start   # ng serve with proxy to :8080
 ```
 
-**Env vars**: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `MAIL_ENABLED`, `MAIL_FROM`.
+**Optional object storage** (pictures + receipts). With `STORAGE_ENABLED=false` the app boots standalone: picture uploads answer 503 and receipts use `./receipts/`. If `STORAGE_ENABLED=true` but rclone is down, the app still boots with one warning; uploads answer **502** until rclone is back. To turn storage on, start `rclone serve s3` on `:9000` and set `STORAGE_ENABLED=true`:
+```bash
+./.tools/rclone/rclone.exe serve s3 .s3-data --addr :9000 --auth-key "$STORAGE_ACCESS_KEY,$STORAGE_SECRET_KEY"
+```
+
+**Env vars**: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `MAIL_ENABLED`, `MAIL_FROM`, `RECEIPTS_DIR`, `STORAGE_ENABLED`, `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`, `STORAGE_PUBLIC_BASE_URL`, `RECAPTCHA_VERIFY`, `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`.
 
 ---
 
@@ -166,8 +226,11 @@ This file is a **router**, not an encyclopedia. Don't re-read the whole tree upf
 - **Frontend components/services** → `sitp-web/src/app/`
 - **Full requirements contract** → `SITP-Docs/requirements.md`
 - **API specification** → `SITP-Docs/api-specification.md`
-- **Slice history & decisions** → `notes/slice-N/`, `notes/general/ARCHITECTURE.md`
+- **Revamp order + open decisions** → `SITP-Docs/revamp-plan.md`
+- **Position + next slice** → `notes/general/ROADMAP.md`
+- **Reconciliation + ledger** → `notes/general/VISION-SYNC.md`
+- **Decisions register** → `notes/general/ARCHITECTURE.md`
 - **UI design system** → `notes/ui-plan/`
-- **DTO field-level details** → open the DTO in `auth/dto/`, `course/dto/`, etc.
+- **DTO field-level details** → open the DTO in `auth/dto/`, `course/dto/`, `payment/dto/`, `media/dto/`
 - **Test examples** → `src/test/java/...` (pattern in §13)
-- **Not yet built**: Bunny Stream video (real upload; pictures ride the same seam — research costs first)
+- **Not yet built**: R5–R8 (payment-method dropdown, YouTube video, remaining public face, program features). R1–R4 are closed (R4 on 2026-11-22); the two R1 commits + the push landed 2026-11-22 on the developer's word.

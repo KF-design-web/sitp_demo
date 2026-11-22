@@ -1,0 +1,557 @@
+================================================================
+ SITP - ANSWER SHEET: Q7 TO Q37 (THE R2 GATE)
+================================================================
+
+Created : 2026-11-11
+Source  : notes/general/REVAMP-QUESTIONS.md (blocks B-I),
+          wording updated to the post-R1 reality (S3 storage, not MinIO/Bunny).
+Purpose : answer these before any R2 code (the rule recorded in the R1
+          follow-up answers).
+
+HOW TO ANSWER
+-------------
+- Write the letter after "Answer:" on each question. Example:  Q7 A
+- Free text is allowed wherever a blank is shown.
+- A "[RECOMMENDED]" tag is only a suggestion, never your decision.
+- A blank answer means "not answered yet". It is NOT treated as a default.
+- You can answer only one block at a time. Blocks are:
+    B Backbone .......... Q7-Q10   (needed to start R2)
+    C Entry ............. Q11-Q13
+    D Trainer ........... Q14-Q17
+    E Commerce .......... Q18-Q20
+    F Media ............. Q21-Q23
+    G Public face ....... Q24-Q26
+    H Program ........... Q27-Q33
+    I Housekeeping ...... Q34-Q37
+
+QUICK ANSWER KEY (optional - fill the letters here first)
+----------------------------------------------------------
+Q7 _A__  Q8 _A__  Q9 _A__  Q10 _C__
+Q11 _A__ Q12 _A__ Q13 _A__
+Q14 _B__ Q15 _A__ Q16 _A__ Q17 _A__
+Q18 _A__ Q19 _A__ Q20 _A__
+Q21 _the video has to show on the plateform and not just a link__ Q22 _B(in fact, the video can be either a public one referred by a link or a made video dropped in a private link on youtube but both has to be shown on the plateform to ease the work for learners) __ Q23 _A__
+Q24 _answered 2026-11-13 - implemented early (see VISION-SYNC 5.1)__  Q25 _B - logo/ (Servoo_infinity.webp); full name "Servoo Infinity Training Platform" confirmed 2026-11-13; implemented early__    Q26 _A__
+Q27 _A__ Q28 _A__ Q29 _B__ Q30 _A__ Q31 (table below) ___ Q32 _A__ Q33 _A__
+Q34 _C__ Q35 _B (keep current PROJECT_CONTEXT.md, 2026-11-13)__ Q36 _A__ Q37 _A__
+
+
+================================================================
+ BLOCK B - BACKBONE (needed to start R2)
+================================================================
+
+----------------------------------------------------------------
+Q7. Is the route map in revamp-plan.md section 2 right?
+----------------------------------------------------------------
+Why: every route and shell is built from this table. A wrong map means
+dead pages nobody asked for.
+
+The map under review:
+  Public   : /  |  /courses  |  /categories  |  /categories/:slug
+             /search?q=  |  /courses/:id  |  /trainer/:id
+             /login  |  /register  |  /forgot-password  |  /verify-email
+  Learner  : /my-learning  |  /learn/:courseId/:chapterId
+             /certificates  |  /payments
+             /account/profile  |  /account/security  |  /account/notifications
+             /profile/:username
+  Trainer  : /trainer  |  /trainer/courses  |  /trainer/courses/new
+             /trainer/courses/:id/manage  |  /trainer/performance
+             /trainer/engagement  |  /trainer/insights
+             /trainer/communications  |  /trainer/payouts
+  Admin    : /admin  |  /admin/courses/review  |  /admin/payments
+             /admin/codes  |  /admin/users
+
+  A [RECOMMENDED] Accept as written.
+  B Accept, but these routes must change: ______________________________
+  C Too much: build only the routes for the first four revamp slices
+    (R1-R4) now, the rest later.
+
+Answer: __A____
+
+----------------------------------------------------------------
+Q8. Confirm what is dropped from Udemy's structure?
+----------------------------------------------------------------
+Why: a written "no" stops anyone later reading the map as unfinished work.
+
+  A [RECOMMENDED] Drop: Udemy Business, cart/checkout with cards,
+    subscriptions, affiliate programme, Q&A marketplace, mobile apps.
+    Keep: catalog, course detail, learning player, trainer studio,
+    admin queues.
+  B Keep exceptions (say which): ______________________________________
+
+Answer: ______
+
+----------------------------------------------------------------
+Q9. Admin area - how much exists now?
+----------------------------------------------------------------
+Why: an earlier decision deferred "an admin area"; item 2 un-defers the
+shape, and item 14 needs a real review queue.
+
+  A [RECOMMENDED] Routes + empty states in R2; the course review queue
+    in R4 and the payments table in R4. /admin/users and /admin/codes
+    come along when their features do.
+  B Build only what a slice needs; no /admin shell at all yet.
+  C Full admin area now (users, courses, payments, codes, reports) -
+    bigger than the 15 items.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q10. Shell shape - top bar or left sidebar?
+----------------------------------------------------------------
+Why: it is the frame every authenticated page sits in; changing it later
+means touching every page. Today: one top bar.
+
+  A [RECOMMENDED] Keep the top bar and add Udemy's elements to it
+    (logo, search, categories menu, "Teach on SITP", notifications,
+    avatar menu). Cheapest, matches the existing app, fine on phones.
+  B Move learners/trainers to a left sidebar (Udemy's logged-in shape);
+    public pages keep the top bar.
+  C Both: top bar + a collapsible sidebar for the studio/admin areas only.
+
+Answer: ______
+
+
+================================================================
+ BLOCK C - ENTRY (auth wizard + pop-ups)
+================================================================
+
+----------------------------------------------------------------
+Q11. What earns a pop-up?
+----------------------------------------------------------------
+Why: "error pop-ups" was the request; the risk is a screen that yells at
+you for every keystroke. Inline messages stay for field errors.
+
+  A [RECOMMENDED] Pop-up/toast for actions that leave the page: saved,
+    submitted, deleted, upload failed, session expired, network lost.
+    Inline for field-level validation (email taken, password mismatch,
+    wrong code).
+  B Errors only, successes silent.
+  C Everything, successes included.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q12. The step-by-step auth flow - which steps?
+----------------------------------------------------------------
+Why: item 5 asks for a wizard; the register says NO account-type step
+(TYPE-BLIND, 2026-10-01). The steps are about information, not identity.
+
+  A [RECOMMENDED] Register in 3 steps: (1) email + password
+    (2) 6-digit code from the mail (3) name + phone -> done.
+    Login stays one step (email + password + captcha).
+    Forgot-password becomes: email -> code -> new password.
+  B Same, but login also split (email first, password on the next screen).
+  C Different: describe ______________________________________________
+
+Answer: ______
+
+----------------------------------------------------------------
+Q13. Where does the captcha sit in the wizard?
+----------------------------------------------------------------
+Why: it costs a round-trip to Google; on step 1 it blocks bots from
+creating accounts, on the final submit it annoys a user who already
+typed everything.
+
+  A [RECOMMENDED] On step 1 (register) and on login, before any mail is
+    sent. Registered users never solve it twice in a row.
+  B Only on the final submit of each flow.
+  C Every step (maximum friction, maximum protection).
+
+Answer: ______
+
+
+================================================================
+ BLOCK D - TRAINER (course page, review queue, payments table)
+================================================================
+
+----------------------------------------------------------------
+Q14. Who approves a course before it appears in the catalog?
+----------------------------------------------------------------
+Why: payments already have Boss + Admin_Assistant. Course publication is
+a different promise (the company's public face).
+
+  A [RECOMMENDED] Boss only. One queue, one signature, simplest to explain.
+  B Boss + Admin_Assistant, same as the payment queue (either can approve,
+    both logged).
+  C Auto-publish, review only on complaint.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q15. Editing an approved course - does it go back for review?
+----------------------------------------------------------------
+Why: without this rule, a trainer can pass review and then rewrite the
+syllabus or double the price.
+
+  A [RECOMMENDED] Content edits (title, curriculum, video links) send it
+    back to PENDING; price and promotions do NOT (money is not content).
+  B Any edit sends it back.
+  C No re-approval ever; approved means trusted.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q16. Rejection - does the trainer see why?
+----------------------------------------------------------------
+
+  A [RECOMMENDED] Yes: a required reason field, shown on the trainer's
+    course page with a "resubmit" button.
+  B Reason visible to admins only; the trainer just sees REJECTED.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q17. The notes pop-up (item 14) - whose notes, who can read them?
+----------------------------------------------------------------
+Why: it decides the data model (a ChapterNote per user per chapter, or one
+shared note per chapter).
+
+  A [RECOMMENDED] Private per learner per chapter, timestamped against
+    the video position (click a note -> jump to that second). Trainer
+    cannot read them.
+  B Shared with the trainer (they can answer), so effectively a Q&A thread.
+  C Plain free text per chapter, no timestamps.
+
+Answer: ______
+
+
+================================================================
+ BLOCK E - COMMERCE (payment-method dropdown)
+================================================================
+
+----------------------------------------------------------------
+Q18. The list, and is the reference required?
+----------------------------------------------------------------
+Why: today paymentMethod is free text, so the assistant gets typos.
+A dropdown fixes that - but the list must be complete.
+
+  A [RECOMMENDED] Fixed list: MTN Mobile Money, Orange Money,
+    Bank transfer, Cash at the office. Transaction reference REQUIRED
+    for the three non-cash methods. Amount stays XAF.
+  B Your list: ______________________________________________________
+  C Keep free text + a suggestion dropdown.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q19. Who sets the price?
+----------------------------------------------------------------
+Why: payments are per enrolment and proofs are reviewed; a price change
+after approval needs an owner.
+
+  A [RECOMMENDED] Trainer proposes, admin approves with the course
+    (item 14's queue); approved prices lock until a new review.
+  B Trainer sets it freely; admin can override any time.
+  C Admin only.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q20. Does a receipt/proof stay mandatory?
+----------------------------------------------------------------
+Note: R1 moved receipts into S3-compatible storage. Bunny is gone.
+
+  A [RECOMMENDED] Yes, picture or PDF per payment (already built),
+    S3-compatible storage.
+  B Optional for cash at the office.
+
+Answer: ______
+
+
+================================================================
+ BLOCK F - MEDIA (YouTube video + thumbnails)
+================================================================
+
+----------------------------------------------------------------
+Q21. Video route - YouTube unlisted, or truly private?
+----------------------------------------------------------------
+Why: unlisted means "not searchable", NOT "private": anyone with the link
+can watch. If that is acceptable, YouTube is fast and free. If not, the
+only honest option is signed HLS (a much bigger job: transcoding, segments,
+expiring tokens).
+
+  A [RECOMMENDED] Unlisted YouTube. Accepted trade-off, written down in
+    requirements.md section 6 in those words. A leaked link is a business
+    risk you accept.
+  B Must be private -> signed HLS; add a slice (or two) and a transcoding
+    runner to the plan.
+  C Hybrid: previews/teasers on YouTube, paid content on signed HLS
+    (most work, best compromise).
+
+Answer: ______
+
+----------------------------------------------------------------
+Q22. Does the trainer paste a URL or upload a file?
+----------------------------------------------------------------
+
+  A [RECOMMENDED] Paste a URL; validate the shape and that it is a
+    YouTube video, and store the ID (never raw iframe HTML - that is an
+    injection door).
+  B Both: URL now, upload later once storage can hold GBs.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q23. Course thumbnails - upload or URL?
+----------------------------------------------------------------
+Note: R1 already validates picture uploads (JPG/PNG/WebP/GIF <= 5 MB).
+
+  A [RECOMMENDED] Upload a picture; if none, the derived placeholder keeps
+    working.
+  B URL only (no storage needed for thumbnails).
+  C Keep derived placeholder thumbnails forever; no upload.
+
+Answer: ______
+
+
+================================================================
+ BLOCK G - PUBLIC FACE (landing page + logo)
+================================================================
+
+----------------------------------------------------------------
+Q24. Landing content - the seven blanks
+----------------------------------------------------------------
+Why: I cannot invent your institution's promise. One or two sentences each
+is enough; bullets are fine.
+
+  1. One-line promise (what a visitor reads first):
+     ______________________________________________________________
+
+  2. Who it is for (students? professionals? civil servants?):
+     ______________________________________________________________
+
+  3. Categories to show on the home page (3-8 names):
+     ______________________________________________________________
+
+  4. Real numbers we may publish (courses, trainers, learners, years):
+     ______________________________________________________________
+
+  5. One to three testimonials (name/role/quote, or "none yet"):
+     ______________________________________________________________
+
+  6. Partners / accreditation (logos or names, or "none"):
+     ______________________________________________________________
+
+  7. Primary call to action (Browse courses [RECOMMENDED] / Create account
+     / Contact us):
+     ______________________________________________________________
+
+Answer: answered in chat 2026-11-13 - canonical answers in VISION-SYNC 5.1
+        (promise, audience, Boss-managed categories, live-DB numbers only,
+        no testimonials/partners yet, Browse courses CTA, French "Formation").
+
+----------------------------------------------------------------
+Q25. The logo
+----------------------------------------------------------------
+
+  A [RECOMMENDED] No file yet -> build a wordmark ("SITP") in the brand
+    typeface now, with the image slot wired so dropping assets/logo.svg
+    swaps it with no code change (item 15).
+  B I have a file -> path/format: ___________________________________
+    (SVG preferred; PNG needs 2x and 3x).
+
+  Also: does SITP expand to a full name to show in the footer?
+  ______________________________________________________________
+
+Answer: B - C:\Users\NAIRA SAINT\Desktop\sitp_demo\SITP\logo
+        (Servoo_infinity.webp). Full name confirmed 2026-11-13:
+        "Servoo Infinity Training Platform". Implemented early the same day
+        in the header slot with the SITP wordmark fallback.
+
+----------------------------------------------------------------
+Q26. Public instructor profiles (/trainer/:id) - in or out?
+----------------------------------------------------------------
+Why: it is in the map but not in the 15 items; it costs a page + a public
+door that exposes trainer names.
+
+  A [RECOMMENDED] In, but minimal: name, photo, bio, their published
+    courses. No earnings, no enrolments, no email.
+  B Out for now; trainers appear only inside course pages.
+
+Answer: ______
+
+
+================================================================
+ BLOCK H - PROGRAM (tracking, quizzes, IDE, exam, certificates)
+================================================================
+
+----------------------------------------------------------------
+Q27. What counts as "enrolled"?
+----------------------------------------------------------------
+Why: progress, quizzes, exams and certificates all hang off a record that
+must outlive a redeemable code.
+
+  A [RECOMMENDED] A new Enrollment row created when the code is redeemed
+    (codes stay the access key; the row is the history).
+  B At first lesson opened.
+  C At payment approval.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q28. How finely do we track progress?
+----------------------------------------------------------------
+
+  A [RECOMMENDED] Per chapter: not started / in progress / completed,
+    plus the video position in seconds (resume where you left off) and
+    the last-watched date.
+  B Completion only, no positions (cheapest, no resume).
+  C Everything including time-on-page and per-second heatmap (analytics
+    project, not a slice).
+
+Answer: ______
+
+----------------------------------------------------------------
+Q29. Where do quizzes live?
+----------------------------------------------------------------
+
+  A [RECOMMENDED] At the end of each section (a group of chapters),
+    unlocking the next section at the pass mark. Chapter-level only if
+    you want more checkpoints.
+  B One quiz per chapter.
+  C One quiz per course, next to the final exam.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q30. Question types?
+----------------------------------------------------------------
+
+  A [RECOMMENDED] Single-choice + multiple-choice only (auto-gradable,
+    no human in the loop, no essay grading queue).
+  B Also true/false (cheap to add).
+  C Also short answers (needs a marker; changes the whole model).
+
+Answer: ______
+
+----------------------------------------------------------------
+Q31. The numbers - correct any you disagree with
+----------------------------------------------------------------
+Why: the final exam and certificates enforce these; they must exist
+before the code.
+
+  Setting                    | Default [RECOMMENDED] | Keep? | Change to
+  ---------------------------+-----------------------+-------+-----------
+  Quiz pass mark             | 70 %                  |  ___  | ________
+  Final exam pass mark       | 70 %                  |  ___  | ________
+  Final exam questions       | 30 from the bank      |  ___  | ________
+  Final exam attempts        | 2, then 7-day cooldown|  ___  | ________
+  Final exam time limit      | 60 min, auto-submit   |  ___  | ________
+  Randomise question order   | yes                   |  ___  | ________
+
+Answer: mark Keep or write the replacement values above.
+
+----------------------------------------------------------------
+Q32. Certificates - format and signatory
+----------------------------------------------------------------
+
+  Serial:  [RECOMMENDED] SITP-2026-000123 (prefix + year + zero-padded
+           counter)   or yours: ______________________________________
+
+  Signatory (name + title printed on the PDF):
+           __________________________________________________________
+
+  Expiry:  [RECOMMENDED] never      / valid N years: ______________
+
+  Public verification page (/verify/SITP-2026-000123) showing name,
+  course, date and "valid":
+           [RECOMMENDED] yes       / no
+
+  Delivery:
+           [RECOMMENDED] PDF download  / emailed  / both
+
+Answer: use the blanks above.
+
+----------------------------------------------------------------
+Q33. The coding IDE (12c) - how real?
+----------------------------------------------------------------
+Why: "an IDE in the lesson page" ranges from a code box with a Check button
+to a sandboxed runner. The second needs a server-side executor, which is a
+security project of its own.
+
+  A [RECOMMENDED] Client-side for now: code box + run in the browser for
+    JavaScript/HTML/CSS; expected-output check for Python/Java without
+    executing them (label it honestly as "compare your output").
+  B Real execution server-side (Docker runner or a hosted service) - new
+    infrastructure, not a slice.
+  C No IDE; keep code samples read-only.
+
+Answer: ______
+
+
+================================================================
+ BLOCK I - HOUSEKEEPING
+================================================================
+
+----------------------------------------------------------------
+Q34. Commit the backlog now?
+----------------------------------------------------------------
+Note: after R1 the "backlog" is the R1 tree itself; two commits (code +
+tests, then docs) await your word.
+
+  A [RECOMMENDED] Yes: two commits (code+tests, then docs), then YOU
+    decide separately about the push. One plain line each, no footers,
+    single author.
+  B Commit only, no push (already the rule - I never push without your
+    word).
+  C Wait; keep working.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q35. The PROJECT_CONTEXT.md edit - keep or revert?
+----------------------------------------------------------------
+Note: already resolved on 2026-11-11. The stale pre-R1 hunk was replaced
+by the full R1 refresh, so there may be nothing left to decide. Confirm.
+
+  A Show me the diff, then I decide: _______________________________
+  B Keep it.
+  C Revert it.
+  D [RECOMMENDED] No action - the R1 refresh already replaced the stale
+    hunk.
+
+Answer: B - keep the current PROJECT_CONTEXT.md (decided 2026-11-13).
+
+----------------------------------------------------------------
+Q36. Rotate the Gmail App Password?
+----------------------------------------------------------------
+Why: it was pasted into chat, so it lives in that transcript. It is a
+single-purpose password and mail is already proven, so this is hygiene,
+not an emergency.
+
+  A [RECOMMENDED] Rotate before the defence; re-run the delivery proof
+    afterwards.
+  B Leave it; it is throwaway.
+
+Answer: ______
+
+----------------------------------------------------------------
+Q37. Anything to reorder in the 15 items?
+----------------------------------------------------------------
+The proposed order is: foundation -> backbone -> entry -> trainer ->
+commerce -> media -> public face -> program. The program is the biggest
+block and sits last, so a demo before it shows no quizzes and no
+certificates.
+
+  A [RECOMMENDED] Keep the order; the program is the final chapter.
+  B Bring part of the program forward (say which: tracking / quizzes /
+    certificates) because the demo needs it:
+    ______________________________________________________________
+  C Different order: ______________________________________________
+
+Answer: ______
+
+
+================================================================
+ STATUS: ANSWERED 2026-11-12
+================================================================
+Answers registered in notes/general/VISION-SYNC.md §5.1; the scoreboard in
+notes/general/REVAMP-QUESTIONS.md is closed. R2 started after this pass.
+Pending R7/R8 inputs: Q31 table, Q32 signatory. Q24/Q25 answered 2026-11-13,
+logo full-name spelling confirmed as "Servoo Infinity Training Platform", and
+the early landing/logo slice was implemented the same day. Q35=B keeps
+PROJECT_CONTEXT.md.
+
+File: ANSWER-SHEET-Q7-Q37.txt
+================================================================
