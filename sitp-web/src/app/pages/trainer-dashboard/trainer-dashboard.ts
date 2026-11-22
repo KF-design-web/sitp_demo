@@ -1,309 +1,191 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { SessionService } from '../../core/session.service';
-import { LangService } from '../../core/lang.service';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TrainerService } from '../../trainer/trainer.service';
-import { TrainerCourse } from '../../trainer/trainer.models';
-import { Button } from '../../ui/button/button';
+import { TrainerCourse, TrainerPayment } from '../../trainer/trainer.models';
+import { LangService } from '../../core/lang.service';
 import { ErrorSlip } from '../../ui/error-slip/error-slip';
-import { TextField } from '../../ui/text-field/text-field';
-import { SelectField } from '../../ui/select-field/select-field';
-import { ConfirmModal } from '../../ui/confirm-modal/confirm-modal';
-import { ProfileWidget } from '../../ui/profile-widget/profile-widget';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
+import { StatusBadge } from '../../ui/status-badge/status-badge';
 
 @Component({
   selector: 'app-trainer-dashboard-page',
-  imports: [RouterLink, Button, ErrorSlip, TextField, SelectField, ConfirmModal, ProfileWidget, ReactiveFormsModule],
+  imports: [RouterLink, ErrorSlip, InfinityLoader, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mx-auto mt-8 max-w-6xl px-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-[28px] font-bold text-ink">{{ t('trainer.heading') }}</h1>
-        <div class="flex items-center gap-3">
-          <app-button variant="primary" compact (click)="startCreate()">
-            + {{ t('trainer.newCourse') }}
-          </app-button>
-          <app-profile-widget />
+    <section class="mx-auto max-w-6xl">
+      <header class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-bold text-ink">{{ t('trainer.heading') }}</h1>
+          <p class="mt-1 text-sm text-muted">{{ t('trainer.studioSubtitle') }}</p>
         </div>
-      </div>
+        <a
+          routerLink="/trainer/courses/new"
+          class="inline-flex items-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary"
+        >+ {{ t('trainer.newCourse') }}</a>
+      </header>
 
-      <p class="mt-1 text-sm text-muted">{{ t('trainer.studioSubtitle') }}</p>
-
-      <div class="mt-5">
+      <div class="mt-4">
         <app-error-slip [message]="errorMessage()" />
       </div>
 
-      @if (loading()) {
-        <p class="mt-10 text-sm text-muted">{{ t('trainer.loading') }}</p>
-      } @else if (courses().length === 0) {
-        <div class="mx-auto mt-10 max-w-xl rounded-xl border border-dashed border-line bg-surface p-10 text-center">
-          <p class="text-base font-medium text-ink">{{ t('trainer.emptyTitle') }}</p>
-          <p class="mt-1 text-sm text-muted">{{ t('trainer.emptyText') }}</p>
-          <app-button variant="primary" compact class="mt-4" (click)="startCreate()">
-            {{ t('trainer.newCourse') }}
-          </app-button>
+      @if (courses() === null) {
+        <div class="flex justify-center py-16">
+          <app-infinity-loader [label]="t('trainer.loading')" />
         </div>
       } @else {
-        <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          @for (course of courses(); track course.id) {
-            <div class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-              <div class="h-36 w-full bg-primary/5">
-                @if (course.thumbnailUrl) {
-                  <img [src]="course.thumbnailUrl" alt="" class="h-full w-full object-cover"
-                       (error)="$any($event.target).style.display = 'none'" />
-                }
-              </div>
-              <div class="flex flex-1 flex-col p-4">
-                <div class="flex items-start justify-between gap-2">
-                  <h3 class="text-sm font-semibold leading-snug text-ink">{{ course.title }}</h3>
-                  <span class="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                    {{ course.targetAudience === 'INTERN' ? t('courses.audience-INTERN') : t('courses.audience-OUTSIDER') }}
-                  </span>
-                </div>
-                @if (course.labels) {
-                  <div class="mt-2 flex flex-wrap gap-1">
-                    @for (label of course.labels.split(','); track label) {
-                      <span class="rounded-full bg-bg px-2 py-0.5 text-[11px] text-muted">{{ label.trim() }}</span>
-                    }
-                  </div>
-                }
-                <p class="mt-2 line-clamp-2 text-xs text-muted">{{ course.description }}</p>
+        <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div class="rounded-xl border border-line bg-surface px-4 py-3">
+            <div class="text-[10px] font-semibold uppercase tracking-wide text-muted">{{ t('trainer.statTotal') }}</div>
+            <div class="mt-1.5 text-lg font-bold leading-none text-ink">{{ courses()!.length }}</div>
+          </div>
+          <div class="rounded-xl border border-line bg-surface px-4 py-3">
+            <div class="text-[10px] font-semibold uppercase tracking-wide text-muted">{{ t('trainer.statPending') }}</div>
+            <div class="mt-1.5 text-lg font-bold leading-none text-accent-dark">{{ pending().length }}</div>
+          </div>
+          <div class="rounded-xl border border-line bg-surface px-4 py-3">
+            <div class="text-[10px] font-semibold uppercase tracking-wide text-muted">{{ t('trainer.statApproved') }}</div>
+            <div class="mt-1.5 text-lg font-bold leading-none text-success">{{ approvedCount() }}</div>
+          </div>
+          <div class="rounded-xl border border-line bg-surface px-4 py-3">
+            <div class="text-[10px] font-semibold uppercase tracking-wide text-muted">{{ t('trainer.statRevenue') }}</div>
+            <div class="mt-1.5 text-lg font-bold leading-none text-ink">{{ revenue() }}</div>
+          </div>
+        </div>
 
-                <div class="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
-                  <app-button variant="primary" compact routerLink="/trainer/courses/{{ course.id }}">
-                    {{ t('trainer.uploadVideos') }}
-                  </app-button>
-                  <div class="flex items-center gap-2">
-                    <app-button variant="secondary" compact (click)="startEdit(course)">
-                      {{ t('trainer.editCourse') }}
-                    </app-button>
-                    <app-button variant="secondary" compact (click)="askDelete(course)">
-                      {{ t('trainer.deleteCourse') }}
-                    </app-button>
-                  </div>
-                </div>
-              </div>
+        <section class="mt-8">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-muted">{{ t('trainer.dashPending') }}</h2>
+            <a routerLink="/trainer/courses" class="text-xs font-semibold text-primary hover:underline">
+              {{ t('trainer.dashViewAll') }}
+            </a>
+          </div>
+
+          @if (pending().length === 0) {
+            <p class="mt-3 rounded-xl border border-dashed border-line bg-surface px-4 py-8 text-sm text-muted">
+              {{ t('trainer.dashNoPending') }}
+            </p>
+          } @else {
+            <div class="mt-3 overflow-x-auto rounded-xl border border-line bg-surface">
+              <table class="w-full min-w-[520px] text-left text-sm">
+                <thead class="bg-paper text-[10px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">{{ t('trainer.col-course') }}</th>
+                    <th class="px-4 py-3 font-semibold">{{ t('trainer.col-status') }}</th>
+                    <th class="px-4 py-3 text-right font-semibold">{{ t('trainer.col-actions') }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-line">
+                  @for (course of pending(); track course.id) {
+                    <tr class="hover:bg-paper/60">
+                      <td class="max-w-[420px] px-4 py-3">
+                        <a
+                          [routerLink]="['/trainer/courses', course.id]"
+                          class="block truncate font-medium text-ink hover:text-primary"
+                        >{{ course.title }}</a>
+                      </td>
+                      <td class="px-4 py-3"><app-status-badge [status]="course.status" /></td>
+                      <td class="px-4 py-3 text-right">
+                        <a
+                          [routerLink]="['/trainer/courses', course.id]"
+                          class="inline-flex rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-primary hover:text-primary"
+                        >{{ t('trainer.manageEpisodes') }}</a>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
             </div>
           }
-        </div>
-      }
-    </div>
-
-    @if (courseFormOpen()) {
-      <div class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" (click)="closeCourseForm()">
-        <section
-          role="dialog"
-          aria-modal="true"
-          class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-line bg-surface p-6 shadow-card"
-          (click)="$event.stopPropagation()"
-        >
-          <h2 class="text-lg font-bold text-ink">
-            {{ editingCourse() ? t('trainer.editCourseTitle') : t('trainer.newCourseTitle') }}
-          </h2>
-
-          <form [formGroup]="courseForm" (ngSubmit)="submitCourseForm()" class="mt-4 space-y-3">
-            <app-text-field formControlName="title" type="text" [label]="t('trainer.title')" [error]="t('error.required')" />
-            <div>
-              <label class="text-sm font-medium text-ink">{{ t('trainer.description') }}</label>
-              <textarea
-                formControlName="description"
-                rows="3"
-                class="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink
-                       focus:outline-none focus:ring-2 focus:ring-primary"
-              ></textarea>
-            </div>
-            <app-text-field formControlName="labels" type="text" [label]="t('trainer.labels')" [hint]="t('trainer.labelsHint')" />
-            <app-text-field formControlName="thumbnailUrl" type="text" [label]="t('trainer.thumbnail')" [hint]="t('trainer.thumbnailHint')" />
-
-            @if (!editingCourse()) {
-              <app-select-field
-                formControlName="targetAudience"
-                [label]="t('trainer.audience')"
-                [error]="t('error.required')"
-                [options]="audienceOptions()"
-              />
-              <app-text-field formControlName="price" type="text" [label]="t('trainer.price')" [hint]="t('trainer.priceHint')" />
-            } @else {
-              <p class="text-xs text-muted">{{ t('trainer.audienceLocked') }}</p>
-            }
-
-            <div class="flex justify-end gap-2 pt-2">
-              <app-button type="button" variant="secondary" compact (click)="closeCourseForm()">
-                {{ t('logout-confirm.cancel') }}
-              </app-button>
-              <app-button type="submit" compact [loading]="savingCourse()">
-                {{ t('trainer.saveCourse') }}
-              </app-button>
-            </div>
-            @if (courseError()) {
-              <p class="text-xs text-red-600">{{ courseError() }}</p>
-            }
-          </form>
         </section>
-      </div>
-    }
 
-    @if (deletingCourse(); as course) {
-      <app-confirm-modal
-        [title]="t('trainer.deleteCourseTitle')"
-        [text]="t('trainer.deleteCourseText')"
-        [confirmLabel]="t('trainer.deleteCourse')"
-        [cancelLabel]="t('logout-confirm.cancel')"
-        (confirm)="confirmDelete(course.id)"
-        (cancel)="deletingCourse.set(null)"
-      />
-    }
+        <section class="mt-8">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-muted">{{ t('trainer.dashPayments') }}</h2>
+            <span class="text-xs text-muted">{{ t('trainer.dashPaymentsHint') }}</span>
+          </div>
+
+          @if (recentPayments().length === 0) {
+            <p class="mt-3 rounded-xl border border-dashed border-line bg-surface px-4 py-8 text-sm text-muted">
+              {{ t('trainer.dashNoPayments') }}
+            </p>
+          } @else {
+            <div class="mt-3 overflow-x-auto rounded-xl border border-line bg-surface">
+              <table class="w-full min-w-[640px] text-left text-sm">
+                <thead class="bg-paper text-[10px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">{{ t('trainer.col-date') }}</th>
+                    <th class="px-4 py-3 font-semibold">{{ t('trainer.col-course') }}</th>
+                    <th class="px-4 py-3 font-semibold">{{ t('trainer.col-learner') }}</th>
+                    <th class="px-4 py-3 font-semibold">{{ t('trainer.col-amount') }}</th>
+                    <th class="px-4 py-3 font-semibold">{{ t('trainer.col-status') }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-line">
+                  @for (payment of recentPayments(); track payment.id) {
+                    <tr class="hover:bg-paper/60">
+                      <td class="whitespace-nowrap px-4 py-3 text-muted">{{ date(payment.createdAt) }}</td>
+                      <td class="max-w-[240px] px-4 py-3">
+                        <span class="block truncate text-ink">{{ payment.courseTitle }}</span>
+                      </td>
+                      <td class="max-w-[180px] px-4 py-3">
+                        <span class="block truncate text-muted">{{ payment.uploaderName }}</span>
+                      </td>
+                      <td class="whitespace-nowrap px-4 py-3 font-medium text-ink">{{ amount(payment) }}</td>
+                      <td class="px-4 py-3"><app-status-badge [status]="payment.status" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    </section>
   `,
 })
 export class TrainerDashboardPage {
-  private session = inject(SessionService);
-  private langService = inject(LangService);
-  private trainerService = inject(TrainerService);
-  private router = inject(Router);
-  private fb = inject(NonNullableFormBuilder);
+  private trainer = inject(TrainerService);
+  private lang = inject(LangService);
 
-  readonly user = this.session.user;
-  readonly loading = signal(true);
+  readonly courses = signal<TrainerCourse[] | null>(null);
+  readonly payments = signal<TrainerPayment[]>([]);
+  readonly recentPayments = computed(() => this.payments().slice(0, 6));
   readonly errorMessage = signal('');
-  readonly courses = signal<TrainerCourse[]>([]);
 
-  readonly courseFormOpen = signal(false);
-  readonly editingCourse = signal<TrainerCourse | null>(null);
-  readonly savingCourse = signal(false);
-  readonly courseError = signal('');
-
-  readonly deletingCourse = signal<TrainerCourse | null>(null);
-
-  readonly courseForm = this.fb.group({
-    title: ['', [Validators.required]],
-    description: [''],
-    labels: [''],
-    thumbnailUrl: [''],
-    targetAudience: [''],
-    price: [''],
+  readonly pending = computed(() => (this.courses() ?? []).filter((c) => c.status === 'PENDING'));
+  readonly approvedCount = computed(
+    () => (this.courses() ?? []).filter((c) => c.status === 'APPROVED').length
+  );
+  readonly revenue = computed(() => {
+    const total = this.payments()
+      .filter((p) => p.status === 'APPROVED')
+      .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+    return `${total.toLocaleString('fr-FR')} XAF`;
   });
 
   constructor() {
-    const u = this.user();
-    if (u === null) {
-      this.router.navigate(['/login']);
-      return;
-    }
-    if (u.role !== 'TRAINER') {
-      this.router.navigate(['/dashboard']);
-      return;
-    }
-    this.loadCourses();
-  }
-
-  audienceOptions(): { value: string; label: string }[] {
-    return [
-      { value: 'INTERN', label: this.t('courses.audience-INTERN') },
-      { value: 'OUTSIDER', label: this.t('courses.audience-OUTSIDER') },
-    ];
+    this.trainer.myCourses().subscribe({
+      next: (rows) => this.courses.set(rows),
+      error: () => {
+        this.courses.set([]);
+        this.errorMessage.set(this.t('error.fallback'));
+      },
+    });
+    this.trainer.trainerPayments().subscribe({
+      next: (rows) => this.payments.set(rows),
+      error: () => this.payments.set([]),
+    });
   }
 
   t(key: string): string {
-    return this.langService.t(key);
+    return this.lang.t(key);
   }
 
-  loadCourses(): void {
-    this.trainerService.myCourses().subscribe({
-      next: (courses) => {
-        this.courses.set(courses);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.errorMessage.set(this.t('error.fallback'));
-        this.loading.set(false);
-      },
-    });
+  date(iso: string): string {
+    return new Date(iso).toLocaleDateString('fr-FR');
   }
 
-  startCreate(): void {
-    this.editingCourse.set(null);
-    this.courseForm.patchValue({
-      title: '',
-      description: '',
-      labels: '',
-      thumbnailUrl: '',
-      targetAudience: '',
-      price: '',
-    });
-    this.courseError.set('');
-    this.courseFormOpen.set(true);
-  }
-
-  startEdit(course: TrainerCourse): void {
-    this.editingCourse.set(course);
-    this.courseForm.patchValue({
-      title: course.title,
-      description: course.description ?? '',
-      labels: course.labels ?? '',
-      thumbnailUrl: course.thumbnailUrl ?? '',
-      targetAudience: course.targetAudience,
-      price: course.price != null ? String(course.price) : '',
-    });
-    this.courseError.set('');
-    this.courseFormOpen.set(true);
-  }
-
-  closeCourseForm(): void {
-    this.courseFormOpen.set(false);
-    this.courseError.set('');
-  }
-
-  submitCourseForm(): void {
-    if (this.courseForm.invalid) {
-      this.courseForm.markAllAsTouched();
-      return;
-    }
-
-    this.savingCourse.set(true);
-    this.courseError.set('');
-    const values = this.courseForm.getRawValue();
-    const editing = this.editingCourse();
-
-    const body = {
-      title: values.title,
-      description: values.description,
-      labels: values.labels,
-      thumbnailUrl: values.thumbnailUrl,
-      targetAudience: editing ? undefined : values.targetAudience,
-      price: values.price,
-    };
-
-    const request = editing
-      ? this.trainerService.updateCourse(editing.id, body)
-      : this.trainerService.createCourse(body);
-
-    request.subscribe({
-      next: () => {
-        this.savingCourse.set(false);
-        this.courseFormOpen.set(false);
-        this.loadCourses();
-      },
-      error: (err: { status?: number; error?: { message?: string } }) => {
-        this.savingCourse.set(false);
-        const msg = err?.error?.message;
-        this.courseError.set(msg ?? this.t('error.fallback'));
-      },
-    });
-  }
-
-  askDelete(course: TrainerCourse): void {
-    this.deletingCourse.set(course);
-  }
-
-  confirmDelete(courseId: number): void {
-    this.deletingCourse.set(null);
-    this.trainerService.deleteCourse(courseId).subscribe({
-      next: () => this.loadCourses(),
-      error: (err: { status?: number; error?: { message?: string } }) => {
-        const msg = err?.error?.message;
-        this.errorMessage.set(msg ?? this.t('error.fallback'));
-      },
-    });
+  amount(payment: TrainerPayment): string {
+    return `${Number(payment.amount ?? 0).toLocaleString('fr-FR')} XAF`;
   }
 }

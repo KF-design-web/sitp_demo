@@ -1,8 +1,6 @@
 package com.example.sitp.verification;
 
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallenge;
-import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
 import com.example.sitp.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +15,7 @@ import java.time.LocalDateTime;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,8 +34,6 @@ class VerificationFlowMockMvcTest {
     @Autowired
     private SessionRepository sessionRepository;
 
-    @Autowired
-    private CaptchaChallengeRepository captchaChallengeRepository;
 
     @Autowired
     private VerificationCodeRepository verificationCodeRepository;
@@ -49,24 +46,11 @@ class VerificationFlowMockMvcTest {
     private void cleanTables() {
         sessionRepository.deleteAll();
         userRepository.deleteAll();
-        captchaChallengeRepository.deleteAll();
         verificationCodeRepository.deleteAll();
         sentBodies.clear();
     }
 
-    private String[] freshCaptcha() throws Exception {
-        String body = mockMvc.perform(get("/api/auth/captcha"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String id = body.replaceAll(".*\"id\":(\\d+).*", "$1").trim();
-        CaptchaChallenge challenge = captchaChallengeRepository.findById(Long.parseLong(id)).orElseThrow();
-        String[] parts = challenge.getQuestion().split(" ");
-        String answer = String.valueOf(Integer.parseInt(parts[0]) + Integer.parseInt(parts[2]));
-        return new String[]{id, answer};
-    }
-
     private void registerBob() throws Exception {
-        String[] cap = freshCaptcha();
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "bob@mail.com")
@@ -75,8 +59,7 @@ class VerificationFlowMockMvcTest {
                         .param("lastName", "Example")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isCreated());
     }
 
@@ -102,14 +85,11 @@ class VerificationFlowMockMvcTest {
                 org.mockito.ArgumentMatchers.anyString());
 
         registerBob();
-
-        String[] capA = freshCaptcha();
         mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "bob@mail.com")
                         .param("password", "password123")
-                        .param("captchaId", capA[0])
-                        .param("captchaAnswer", capA[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/verification/verify-email")
@@ -117,21 +97,27 @@ class VerificationFlowMockMvcTest {
                         .param("username", "bob")
                         .param("code", "000001"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Invalid or expired code."));
+                .andExpect(jsonPath("$.message").value("Invalid or expired code."))
+                .andExpect(header().doesNotExist("Set-Cookie"));
 
-        mockMvc.perform(post("/api/verification/verify-email")
+        String verifiedCookie = mockMvc.perform(post("/api/verification/verify-email")
                         .contentType("application/x-www-form-urlencoded")
                         .param("username", "bob")
                         .param("code", lastCode()))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent())
+                .andExpect(header().exists("Set-Cookie"))
+                .andReturn().getResponse().getHeader("Set-Cookie");
 
-        String[] capB = freshCaptcha();
+        mockMvc.perform(get("/api/auth/me")
+                        .cookie(new jakarta.servlet.http.Cookie("sitp_session",
+                                verifiedCookie.split(";", 2)[0].split("=", 2)[1])))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("bob"));
         mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "bob@mail.com")
                         .param("password", "password123")
-                        .param("captchaId", capB[0])
-                        .param("captchaAnswer", capB[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/verification/verify-email")
@@ -139,6 +125,29 @@ class VerificationFlowMockMvcTest {
                         .param("username", "bob")
                         .param("code", lastCode()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void wrongCode_leavesNoSession() throws Exception {
+        cleanTables();
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            mockitoSend(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2));
+            return null;
+        }).when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
+
+        registerBob();
+
+        mockMvc.perform(post("/api/verification/verify-email")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob")
+                        .param("code", "000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+
+        org.assertj.core.api.Assertions.assertThat(sessionRepository.count()).isZero();
     }
 
     @Test
@@ -158,14 +167,11 @@ class VerificationFlowMockMvcTest {
                         .param("username", "bob")
                         .param("code", lastCode()))
                 .andExpect(status().isNoContent());
-
-        String[] capC = freshCaptcha();
         String cookie = mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "bob@mail.com")
                         .param("password", "password123")
-                        .param("captchaId", capC[0])
-                        .param("captchaAnswer", capC[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader("Set-Cookie");
         String oldToken = cookie.split(";", 2)[0].split("=", 2)[1];
@@ -192,13 +198,11 @@ class VerificationFlowMockMvcTest {
 
         String newHash = userRepository.findByUsername("bob").orElseThrow().getPasswordHash();
         org.assertj.core.api.Assertions.assertThat(newHash).isNotEqualTo(oldHash);
-        String[] capD = freshCaptcha();
         mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "bob@mail.com")
                         .param("password", "newpass456")
-                        .param("captchaId", capD[0])
-                        .param("captchaAnswer", capD[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk());
 
         org.assertj.core.api.Assertions.assertThat(
@@ -264,5 +268,200 @@ class VerificationFlowMockMvcTest {
                         .param("code", "123456"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid or expired code."));
+    }
+
+    @Test
+    void resend_immediatelyAfterRegistering_isRateLimited() throws Exception {
+        cleanTables();
+        registerBob();
+
+        mockMvc.perform(post("/api/verification/resend-verification")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message")
+                        .value("A code was just sent. Please wait a minute before asking for another."));
+    }
+
+    @Test
+    void resend_afterTheCooldown_mailsAFreshCodeThatOpensTheAccount() throws Exception {
+        cleanTables();
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            mockitoSend(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2));
+            return null;
+        }).when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
+
+        registerBob();
+        verificationCodeRepository.deleteAll();
+
+        int before = sentBodies.size();
+        mockMvc.perform(post("/api/verification/resend-verification")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob"))
+                .andExpect(status().isNoContent());
+        org.assertj.core.api.Assertions.assertThat(sentBodies).hasSize(before + 1);
+
+        mockMvc.perform(post("/api/verification/verify-email")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob")
+                        .param("code", lastCode()))
+                .andExpect(status().isNoContent());
+
+        org.assertj.core.api.Assertions.assertThat(
+                userRepository.findByUsername("bob").orElseThrow().isEnabled()).isTrue();
+    }
+
+    @Test
+    void resend_unknownUsername_isNotFound() throws Exception {
+        cleanTables();
+
+        mockMvc.perform(post("/api/verification/resend-verification")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "ghost"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message")
+                        .value("No unverified account matches that username."));
+    }
+
+    @Test
+    void resend_alreadyVerifiedAccount_isNotFound() throws Exception {
+        cleanTables();
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            mockitoSend(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2));
+            return null;
+        }).when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
+
+        registerBob();
+        mockMvc.perform(post("/api/verification/verify-email")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob")
+                        .param("code", lastCode()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/verification/resend-verification")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void register_whenTheMailFails_keepsTheAccountAndLetsTheUserResendAtOnce() throws Exception {
+        cleanTables();
+
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("smtp down"))
+                .doAnswer(inv -> {
+                    mockitoSend(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2));
+                    return null;
+                })
+                .when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString());
+
+        registerBob();
+
+        var bob = userRepository.findByUsername("bob").orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(bob.isEnabled()).isFalse();
+
+        mockMvc.perform(post("/api/verification/resend-verification")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/verification/verify-email")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob")
+                        .param("code", lastCode()))
+                .andExpect(status().isNoContent());
+
+        org.assertj.core.api.Assertions.assertThat(
+                userRepository.findByUsername("bob").orElseThrow().isEnabled()).isTrue();
+    }
+
+    @Test
+    void resend_whenTheRelayFails_saysSoInsteadOfPretending() throws Exception {
+        cleanTables();
+        registerBob();
+        verificationCodeRepository.deleteAll();
+
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("smtp down"))
+                .when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString());
+
+        mockMvc.perform(post("/api/verification/resend-verification")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message")
+                        .value("The verification email could not be sent. Please try again in a moment."));
+    }
+
+    @Test
+    void register_tellsThePageWhetherTheVerificationMailLeft() throws Exception {
+        cleanTables();
+
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("smtp down"))
+                .when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString());
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("email", "down@mail.com")
+                        .param("username", "down")
+                        .param("firstName", "Down")
+                        .param("lastName", "Relay")
+                        .param("password", "password123")
+                        .param("passwordConfirm", "password123")
+                        .param("captchaToken", "test-token"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("X-Verification-Mail", "failed"));
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            mockitoSend(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2));
+            return null;
+        }).when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("email", "up@mail.com")
+                        .param("username", "upmail")
+                        .param("firstName", "Up")
+                        .param("lastName", "Relay")
+                        .param("password", "password123")
+                        .param("passwordConfirm", "password123")
+                        .param("captchaToken", "test-token"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("X-Verification-Mail", "sent"));
+    }
+
+    @Test
+    void forgotPassword_whenTheRelayFails_staysSilentInsteadOfFailing() throws Exception {
+        cleanTables();
+        registerBob();
+
+        org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("smtp down"))
+                .when(emailSender).send(org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString());
+
+        mockMvc.perform(post("/api/verification/forgot-password")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("email", "bob@mail.com"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/verification/reset-password")
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("username", "bob")
+                        .param("code", "123456")
+                        .param("newPassword", "newpass456")
+                        .param("newPasswordConfirm", "newpass456"))
+                .andExpect(status().isBadRequest());
     }
 }

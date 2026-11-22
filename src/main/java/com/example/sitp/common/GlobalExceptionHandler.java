@@ -14,6 +14,10 @@ import com.example.sitp.course.exception.CourseDeletionBlockedException;
 import com.example.sitp.course.exception.ChapterNotFoundException;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.exception.CourseOwnershipException;
+import com.example.sitp.media.exception.InvalidPictureException;
+import com.example.sitp.media.exception.InvalidVideoException;
+import com.example.sitp.verification.exception.NoPendingVerificationException;
+import com.example.sitp.verification.exception.ResendTooSoonException;
 import com.example.sitp.verification.exception.VerificationCodeInvalidException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +27,7 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.stream.Collectors;
@@ -59,13 +64,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidCaptchaException.class)
     public ResponseEntity<ErrorResponse> handleInvalidCaptcha(InvalidCaptchaException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "Captcha check failed. A new question has been issued."));
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "Captcha check failed. Please try again."));
     }
 
     @ExceptionHandler(VerificationCodeInvalidException.class)
     public ResponseEntity<ErrorResponse> handleVerificationCodeInvalid(VerificationCodeInvalidException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "Invalid or expired code."));
+    }
+
+    @ExceptionHandler(NoPendingVerificationException.class)
+    public ResponseEntity<ErrorResponse> handleNoPendingVerification(NoPendingVerificationException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(),
+                        "No unverified account matches that username."));
+    }
+
+    @ExceptionHandler(ResendTooSoonException.class)
+    public ResponseEntity<ErrorResponse> handleResendTooSoon(ResendTooSoonException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ErrorResponse.of(HttpStatus.TOO_MANY_REQUESTS.value(),
+                        "A code was just sent. Please wait a minute before asking for another."));
     }
 
     @ExceptionHandler(CourseNotFoundException.class)
@@ -121,6 +140,14 @@ public class GlobalExceptionHandler {
                         "This course has codes handed out and cannot be deleted yet."));
     }
 
+    @ExceptionHandler(com.example.sitp.course.exception.CourseHasPaymentHistoryException.class)
+    public ResponseEntity<ErrorResponse> handleCourseHasPaymentHistory(
+            com.example.sitp.course.exception.CourseHasPaymentHistoryException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT.value(),
+                        "This course has payment proofs and cannot be deleted."));
+    }
+
     @ExceptionHandler(com.example.sitp.payment.exception.ProofNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleProofNotFound(com.example.sitp.payment.exception.ProofNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -173,6 +200,26 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccountDisabled(AccountDisabledException future) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of(HttpStatus.FORBIDDEN.value(), "This account is disabled."));
+    }
+
+    @ExceptionHandler(InvalidPictureException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPicture(InvalidPictureException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(),
+                        "The picture must be a JPG, PNG, WebP or GIF file of 5 MB or less."));
+    }
+
+    @ExceptionHandler(InvalidVideoException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidVideo(InvalidVideoException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(),
+                        "The video must be an MP4, WebM, OGG or MOV file of 200 MB or less."));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "The file is too large."));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

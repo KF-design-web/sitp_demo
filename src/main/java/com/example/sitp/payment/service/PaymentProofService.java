@@ -75,6 +75,10 @@ public class PaymentProofService {
             throw new ProofNotPurchasableException();
         }
 
+        if (course.effectiveStatus() != com.example.sitp.course.model.CourseStatus.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This course is not open for sale.");
+        }
+
         if (proofRepository.existsByUploaderIdAndCourseIdAndStatus(
                 uploaderId, course.getId(), PaymentProofStatus.PENDING)) {
             throw new ProofAlreadyPendingException();
@@ -102,6 +106,13 @@ public class PaymentProofService {
     @Transactional(readOnly = true)
     public List<PaymentProofResponse> pendingQueue() {
         return proofRepository.findByStatus(PaymentProofStatus.PENDING).stream()
+                .map(PaymentProofResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentProofResponse> paymentsForTrainer(Long trainerId) {
+        return proofRepository.findByCourseTrainerIdOrderByCreatedAtDesc(trainerId).stream()
                 .map(PaymentProofResponse::fromEntity)
                 .toList();
     }

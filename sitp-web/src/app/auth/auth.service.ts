@@ -3,7 +3,6 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { API_URL } from '../core/api-url';
 import {
   AuthResponse,
-  CaptchaChallenge,
   LoginPayload,
   MyCourseResponse,
   RegisterPayload,
@@ -22,8 +21,7 @@ export class AuthService {
       .set('passwordConfirm', body.passwordConfirm)
       .set('firstName', body.firstName)
       .set('lastName', body.lastName)
-      .set('captchaId', body.captchaId)
-      .set('captchaAnswer', body.captchaAnswer);
+      .set('captchaToken', body.captchaToken);
     if (body.phoneNumber) {
       params = params.set('phoneNumber', body.phoneNumber);
     }
@@ -39,25 +37,25 @@ export class AuthService {
     if (body.birthdate) {
       params = params.set('birthdate', body.birthdate);
     }
-    return this.http.post<UserResponse>(`${API_URL}/auth/register`, params);
+    return this.http.post<UserResponse>(`${API_URL}/auth/register`, params, { observe: 'response' });
   }
 
   login(body: LoginPayload) {
     const params = new HttpParams()
       .set('email', body.email)
       .set('password', body.password)
-      .set('captchaId', body.captchaId)
-      .set('captchaAnswer', body.captchaAnswer);
+      .set('captchaToken', body.captchaToken);
     return this.http.post<AuthResponse>(`${API_URL}/auth/login`, params);
-  }
-
-  captcha() {
-    return this.http.get<CaptchaChallenge>(`${API_URL}/auth/captcha`);
   }
 
   verifyEmail(username: string, code: string) {
     const params = new HttpParams().set('username', username).set('code', code);
     return this.http.post(`${API_URL}/verification/verify-email`, params);
+  }
+
+  resendVerification(username: string) {
+    const params = new HttpParams().set('username', username);
+    return this.http.post(`${API_URL}/verification/resend-verification`, params);
   }
 
   forgotPassword(email: string) {

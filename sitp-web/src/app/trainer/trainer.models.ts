@@ -1,3 +1,5 @@
+export type CourseStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface TrainerCourse {
   id: number;
   title: string;
@@ -7,6 +9,8 @@ export interface TrainerCourse {
   targetAudience: 'INTERN' | 'OUTSIDER';
   price?: number | null;
   priceVisible: boolean;
+  status: CourseStatus;
+  reviewNote?: string | null;
 }
 
 export interface TrainerChapter {
@@ -29,7 +33,36 @@ export interface TrainerCourseDetail {
   targetAudience: 'INTERN' | 'OUTSIDER';
   price?: number | null;
   priceVisible: boolean;
+  status: CourseStatus;
+  reviewNote?: string | null;
   chapters: TrainerChapter[];
+}
+
+export interface ReviewCourse {
+  id: number;
+  title: string;
+  description: string;
+  labels: string | null;
+  thumbnailUrl: string | null;
+  targetAudience: 'INTERN' | 'OUTSIDER';
+  price?: number | null;
+  status: CourseStatus;
+  reviewNote?: string | null;
+  trainerId: number | null;
+  trainerName: string | null;
+}
+
+export interface TrainerPayment {
+  id: number;
+  uploaderName: string;
+  uploaderUsername: string;
+  courseId: number;
+  courseTitle: string;
+  paymentMethod: string;
+  amount: number;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  createdAt: string;
+  decidedAt: string | null;
 }
 
 export interface CourseFormValues {

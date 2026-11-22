@@ -4,8 +4,6 @@ import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
-import com.example.sitp.common.VideoStorageService;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
@@ -55,26 +53,14 @@ class CourseControllerDetailTest {
     @Autowired
     private UserRepository userRepository;
 
-    @Autowired
-    private CaptchaChallengeRepository captchaChallengeRepository;
 
     @Autowired
     private RedeemableCodeRepository redeemableCodeRepository;
-
-    @MockitoBean
-    private VideoStorageService videoStorageService;
-
-    @BeforeEach
-    void seamPassesThroughByDefault() {
-        lenient().when(videoStorageService.resolvePlayableUrl(anyString()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-    }
 
     private void cleanTables() {
         redeemableCodeRepository.deleteAll();
         sessionRepository.deleteAll();
         userRepository.deleteAll();
-        captchaChallengeRepository.deleteAll();
         chapterRepository.deleteAll();
         courseRepository.deleteAll();
     }
@@ -87,26 +73,13 @@ class CourseControllerDetailTest {
                 .targetAudience(Audience.OUTSIDER)
                 .build());
         chapterRepository.save(Chapter.builder()
-                .title("First steps").videoUrl("bunny-ref-1").position(1).course(c).build());
+                .title("First steps").videoUrl("chapter-video-1").position(1).course(c).build());
         chapterRepository.save(Chapter.builder()
-                .title("Going further").videoUrl("bunny-ref-2").position(2).course(c).build());
+                .title("Going further").videoUrl("chapter-video-2").position(2).course(c).build());
         return c;
     }
 
-    private String[] freshCaptcha() throws Exception {
-        String body = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .get("/api/auth/captcha"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String id = body.replaceAll(".*\"id\":(\\d+).*", "$1").trim();
-        var challenge = captchaChallengeRepository.findById(Long.parseLong(id)).orElseThrow();
-        String[] parts = challenge.getQuestion().split(" ");
-        String answer = String.valueOf(Integer.parseInt(parts[0]) + Integer.parseInt(parts[2]));
-        return new String[]{id, answer};
-    }
-
     private void registerAna() throws Exception {
-        String[] cap = freshCaptcha();
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/auth/register")
                         .contentType("application/x-www-form-urlencoded")
@@ -116,8 +89,7 @@ class CourseControllerDetailTest {
                         .param("lastName", "Example")
                         .param("password", "password123")
                         .param("passwordConfirm", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isCreated());
 
         var ana = userRepository.findByUsername("ana").orElseThrow();
@@ -126,14 +98,12 @@ class CourseControllerDetailTest {
     }
 
     private jakarta.servlet.http.Cookie loginAndGrabCookie() throws Exception {
-        String[] cap = freshCaptcha();
         String setCookie = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "ana@mail.com")
                         .param("password", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -200,7 +170,7 @@ class CourseControllerDetailTest {
                         org.hamcrest.Matchers.contains("First steps", "Going further")))
                 .andExpect(jsonPath("$.chapters[*].position").value(
                         org.hamcrest.Matchers.contains(1, 2)))
-                .andExpect(jsonPath("$.chapters[0].videoUrl").value("bunny-ref-1"))
+                .andExpect(jsonPath("$.chapters[0].videoUrl").value("chapter-video-1"))
                 .andExpect(jsonPath("$.priceVisible").value(true))
                 .andExpect(jsonPath("$.price").value(49.90));
     }
@@ -232,26 +202,21 @@ class CourseControllerDetailTest {
     }
 
     @Test
-    void codeHolder_chapterVideoUrls_comeThroughTheVideoSeam() throws Exception {
+    void codeHolder_chapterVideoLinks_areReturnedUnchanged() throws Exception {
         cleanTables();
         Course course = seededCourse();
         registerAna();
         grantAnaAnActiveCode(course, "GIT-TEST0001");
         jakarta.servlet.http.Cookie cookie = loginAndGrabCookie();
-        when(videoStorageService.resolvePlayableUrl("bunny-ref-1"))
-                .thenReturn("https://player.mediadelivery.net/embed/759/video-1?token=signed&expires=1234");
 
         mockMvc.perform(get("/api/courses/" + course.getId()).cookie(cookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.chapters[0].videoUrl")
-                        .value("https://player.mediadelivery.net/embed/759/video-1?token=signed&expires=1234"))
-                .andExpect(jsonPath("$.chapters[1].videoUrl").value("bunny-ref-2"));
-
-        verify(videoStorageService).resolvePlayableUrl("bunny-ref-1");
+                .andExpect(jsonPath("$.chapters[0].videoUrl").value("chapter-video-1"))
+                .andExpect(jsonPath("$.chapters[1].videoUrl").value("chapter-video-2"));
     }
 
     @Test
-    void outsiderWithoutACode_403_andTheSeamIsNeverAsked() throws Exception {
+    void outsiderWithoutACode_403() throws Exception {
         cleanTables();
         Long id = seededCourse().getId();
         registerAna();
@@ -260,8 +225,6 @@ class CourseControllerDetailTest {
         mockMvc.perform(get("/api/courses/" + id).cookie(cookie))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Access denied."));
-
-        verify(videoStorageService, never()).resolvePlayableUrl(anyString());
     }
 
     @Test
@@ -287,7 +250,7 @@ class CourseControllerDetailTest {
                 .build());
         for (int i = 1; i <= chapterCount; i++) {
             chapterRepository.save(Chapter.builder()
-                    .title("Chapter " + i).videoUrl("bunny-ref-" + i).position(i).course(c).build());
+                    .title("Chapter " + i).videoUrl("chapter-video-" + i).position(i).course(c).build());
         }
         return c;
     }
@@ -374,14 +337,12 @@ class CourseControllerDetailTest {
     }
 
     private jakarta.servlet.http.Cookie loginBossAndGrabCookie() throws Exception {
-        String[] cap = freshCaptcha();
         String setCookie = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", "boss@walk.test")
                         .param("password", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()

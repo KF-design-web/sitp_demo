@@ -2,7 +2,7 @@ package com.example.sitp.auth.service;
 
 import com.example.sitp.access.model.Session;
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaService;
+import com.example.sitp.auth.captcha.RecaptchaService;
 import com.example.sitp.auth.exception.AccountDisabledException;
 import com.example.sitp.auth.exception.EmailAlreadyExistsException;
 import com.example.sitp.auth.exception.InvalidCredentialsException;
@@ -41,24 +41,32 @@ public class AuthService {
     private final UserRepository userRepository;
     private final SessionRepository sessionRepository;
     private final PasswordEncoder passwordEncoder;
-    private final CaptchaService captchaService;
+    private final RecaptchaService recaptchaService;
     private final VerificationService verificationService;
 
     public AuthService(UserRepository userRepository,
                        SessionRepository sessionRepository,
                        PasswordEncoder passwordEncoder,
-                       CaptchaService captchaService,
+                       RecaptchaService recaptchaService,
                        VerificationService verificationService) {
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
         this.passwordEncoder = passwordEncoder;
-        this.captchaService = captchaService;
+        this.recaptchaService = recaptchaService;
         this.verificationService = verificationService;
+    }
+
+    public record Registration(UserResponse user, boolean verificationMailSent) {
     }
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        captchaService.verify(request.getCaptchaId(), request.getCaptchaAnswer());
+        return registerWithOutcome(request).user();
+    }
+
+    @Transactional
+    public Registration registerWithOutcome(RegisterRequest request) {
+        recaptchaService.verify(request.getCaptchaToken());
 
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         String username = request.getUsername().trim().toLowerCase(Locale.ROOT);
@@ -93,8 +101,8 @@ public class AuthService {
 
         try {
             User saved = userRepository.save(user);
-            verificationService.issueEmailVerification(saved);
-            return UserResponse.fromEntity(saved);
+            boolean mailSent = verificationService.issueEmailVerification(saved);
+            return new Registration(UserResponse.fromEntity(saved), mailSent);
         } catch (DataIntegrityViolationException e) {
             throw new EmailAlreadyExistsException();
         }
@@ -102,7 +110,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        captchaService.verify(request.getCaptchaId(), request.getCaptchaAnswer());
+        recaptchaService.verify(request.getCaptchaToken());
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(InvalidCredentialsException::new);
@@ -115,6 +123,11 @@ public class AuthService {
             throw new AccountDisabledException();
         }
 
+        return openSession(user);
+    }
+
+    @Transactional
+    public AuthResponse openSession(User user) {
         sessionRepository.invalidateByUserId(user.getId());
 
         String token = generateToken();

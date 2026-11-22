@@ -1,10 +1,11 @@
 package com.example.sitp.auth.controller;
 
-import com.example.sitp.auth.captcha.CaptchaService;
+import com.example.sitp.auth.captcha.RecaptchaService;
 import com.example.sitp.auth.dto.AuthResponse;
 import com.example.sitp.auth.dto.LoginRequest;
 import com.example.sitp.auth.dto.RegisterRequest;
 import com.example.sitp.auth.security.SessionAuthFilter;
+import com.example.sitp.auth.security.SessionCookie;
 import com.example.sitp.auth.service.AuthService;
 import com.example.sitp.user.dto.UserResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,7 +13,6 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -27,41 +27,36 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final AuthService authService;
-    private final CaptchaService captchaService;
+    static final String VERIFICATION_MAIL_HEADER = "X-Verification-Mail";
 
-    public AuthController(AuthService authService, CaptchaService captchaService) {
+    private final AuthService authService;
+    private final RecaptchaService recaptchaService;
+
+    public AuthController(AuthService authService, RecaptchaService recaptchaService) {
 
         this.authService = authService;
-        this.captchaService = captchaService;
+        this.recaptchaService = recaptchaService;
     }
 
     @PostMapping(value = "/register", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public ResponseEntity<UserResponse> register(@Valid @ModelAttribute RegisterRequest request) {
-        UserResponse created = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+        AuthService.Registration registration = authService.registerWithOutcome(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header(VERIFICATION_MAIL_HEADER, registration.verificationMailSent() ? "sent" : "failed")
+                .body(registration.user());
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public ResponseEntity<AuthResponse> login(@Valid @ModelAttribute LoginRequest request) {
         AuthResponse auth = authService.login(request);
-
-        ResponseCookie cookie = ResponseCookie.from(SessionAuthFilter.SESSION_COOKIE, auth.getToken())
-                .httpOnly(true)
-                .secure(true)
-                .path("/")
-                .sameSite("Lax")
-                .maxAge(java.time.Duration.ofDays(7))
-                .build();
-
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.SET_COOKIE, SessionCookie.of(auth.getToken()).toString())
                 .body(auth);
     }
 
-    @GetMapping(value = "/captcha", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> captcha() {
-        return ResponseEntity.ok(captchaService.toWire(captchaService.issue()));
+    @GetMapping(value = "/captcha-config", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, String>> captchaConfig() {
+        return ResponseEntity.ok(Map.of("siteKey", recaptchaService.siteKey()));
     }
 
     @GetMapping("/me")
@@ -77,16 +72,8 @@ public class AuthController {
         String token = extractToken(request);
         authService.logout(token);
 
-        ResponseCookie cleared = ResponseCookie.from(SessionAuthFilter.SESSION_COOKIE, "")
-                .httpOnly(true)
-                .secure(true)
-                .path("/")
-                .sameSite("Lax")
-                .maxAge(0)
-                .build();
-
         return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, cleared.toString())
+                .header(HttpHeaders.SET_COOKIE, SessionCookie.cleared().toString())
                 .build();
     }
 

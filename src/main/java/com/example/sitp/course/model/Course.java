@@ -42,8 +42,19 @@ public class Course {
     @Column(name = "target_audience", nullable = false)
     private Audience targetAudience;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private CourseStatus status;
+
+    @Column(name = "review_note", length = 1000)
+    private String reviewNote;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "trainer_id")
     private User trainer;
+
+    public CourseStatus effectiveStatus() {
+        return status == null ? CourseStatus.APPROVED : status;
+    }
 
 }

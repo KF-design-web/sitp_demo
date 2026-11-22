@@ -20,7 +20,7 @@ public class ChapterRequest {
     @Schema(description = "Free-text tags, comma-separated (e.g. \"git, branching, tutorial\").")
     private String labels;
 
-    @Schema(description = "WHERE the video lives (a link today — Bunny Stream fills the same field when it lands).")
+    @Schema(description = "WHERE the video lives (a link today; the video route fills the same field when it lands).")
     private String videoUrl;
 
     @Schema(description = "A cover image link for the episode card.")

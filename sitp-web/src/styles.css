@@ -9,7 +9,9 @@
   --color-primary: #7C0594;
   --color-primary-dark: #5E0470;
   --color-primary-soft: #D0BBD5;
-  --color-accent: #F8AF36;
+  --color-accent: #C8791B;
+  --color-accent-dark: #8A4E0C;
+  --color-accent-soft: #F6E7D2;
   --color-bg: #F7F7F9;
   --color-surface: #FFFFFF;
   --color-ink: #1A1523;
@@ -20,8 +22,8 @@
   --color-error-soft: #FEF2F2;
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
   --shadow-card: 0 1px 3px rgba(26, 21, 35, 0.08);
-  --shadow-button: 0 2px 8px rgba(124, 5, 148, 0.28);
-  --shadow-button-hover: 0 4px 14px rgba(124, 5, 148, 0.38);
+  --shadow-button: 0 2px 8px rgba(124, 5, 148, 0.24);
+  --shadow-button-hover: 0 4px 14px rgba(124, 5, 148, 0.34);
 }
 
 @layer base {

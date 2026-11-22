@@ -3,6 +3,7 @@ package com.example.sitp.course.dto;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
+import com.example.sitp.course.model.CourseStatus;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -44,6 +45,13 @@ public class CourseDetailResponse {
     @Schema(description = "Whether THIS viewer may see prices - the display rule itself.")
     private final boolean priceVisible;
 
+    @Schema(description = "Review state: PENDING (invisible in the catalog), APPROVED, or REJECTED.")
+    private final CourseStatus status;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The reviewer's reason when the course was rejected - shown to its trainer.")
+    private final String reviewNote;
+
     @Schema(description = "The chapters, smallest position first - the teaching order IS the data (Phase A).")
     private final List<ChapterCard> chapters;
 
@@ -61,6 +69,8 @@ public class CourseDetailResponse {
                 .targetAudience(course.getTargetAudience())
                 .price(priceVisible ? course.getPrice() : null)
                 .priceVisible(priceVisible)
+                .status(course.effectiveStatus())
+                .reviewNote(course.getReviewNote())
                 .chapters(chapters)
                 .build();
     }

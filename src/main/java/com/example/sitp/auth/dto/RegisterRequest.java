@@ -61,8 +61,5 @@ public class RegisterRequest {
     private LocalDate birthdate;
 
     @NotBlank
-    private String captchaId;
-
-    @NotBlank
-    private String captchaAnswer;
+    private String captchaToken;
 }

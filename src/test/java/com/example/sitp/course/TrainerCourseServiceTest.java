@@ -4,7 +4,6 @@ import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
 import com.example.sitp.course.dto.ChapterRequest;
 import com.example.sitp.course.dto.ChapterResponse;
 import com.example.sitp.course.dto.CourseResponse;
@@ -12,6 +11,7 @@ import com.example.sitp.course.dto.CreateCourseRequest;
 import com.example.sitp.course.dto.UpdateCourseRequest;
 import com.example.sitp.course.exception.ChapterNotFoundException;
 import com.example.sitp.course.exception.CourseDeletionBlockedException;
+import com.example.sitp.course.exception.CourseHasPaymentHistoryException;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.exception.CourseOwnershipException;
 import com.example.sitp.course.model.Audience;
@@ -20,6 +20,9 @@ import com.example.sitp.course.model.Course;
 import com.example.sitp.course.repository.ChapterRepository;
 import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.course.service.CourseService;
+import com.example.sitp.payment.model.PaymentProof;
+import com.example.sitp.payment.model.PaymentProofStatus;
+import com.example.sitp.payment.repository.PaymentProofRepository;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.model.Role;
 import com.example.sitp.user.model.User;
@@ -58,15 +61,15 @@ class TrainerCourseServiceTest {
     private SessionRepository sessionRepository;
 
     @Autowired
-    private CaptchaChallengeRepository captchaChallengeRepository;
+    private PaymentProofRepository paymentProofRepository;
 
     @Autowired
     private UserRepository userRepository;
 
     private void cleanTables() {
+        paymentProofRepository.deleteAll();
         redeemableCodeRepository.deleteAll();
         sessionRepository.deleteAll();
-        captchaChallengeRepository.deleteAll();
         chapterRepository.deleteAll();
         courseRepository.deleteAll();
         userRepository.deleteAll();
@@ -239,6 +242,25 @@ class TrainerCourseServiceTest {
 
         assertThatThrownBy(() -> courseService.deleteCourse(course.getId(), trainer.getId()))
                 .isInstanceOf(CourseDeletionBlockedException.class);
+        assertThat(courseRepository.findById(course.getId())).isPresent();
+    }
+
+    @Test
+    void deleteCourse_withPaymentProofs_throwsThePaymentHistoryBlock() {
+        cleanTables();
+        User trainer = seedTrainer("trainer.one");
+        Course course = courseFor(trainer, "Paid");
+        paymentProofRepository.save(PaymentProof.builder()
+                .uploader(seedTrainer("buyer.one"))
+                .course(course)
+                .fileUrl("receipts/walk-receipt.png")
+                .amount(new BigDecimal("15000"))
+                .paymentMethod("MTN Mobile Money")
+                .status(PaymentProofStatus.PENDING)
+                .build());
+
+        assertThatThrownBy(() -> courseService.deleteCourse(course.getId(), trainer.getId()))
+                .isInstanceOf(CourseHasPaymentHistoryException.class);
         assertThat(courseRepository.findById(course.getId())).isPresent();
     }
 

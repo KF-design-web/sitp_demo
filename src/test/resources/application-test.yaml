@@ -21,3 +21,7 @@ app:
     enabled: false
   receipts:
     dir: ${java.io.tmpdir}/sitp-test-receipts
+  recaptcha:
+    verify: false
+  storage:
+    enabled: false

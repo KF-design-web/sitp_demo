@@ -1,10 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { API_URL } from '../core/api-url';
-import { TrainerChapter, TrainerCourse, TrainerCourseDetail } from './trainer.models';
+import {
+  TrainerChapter,
+  TrainerCourse,
+  TrainerCourseDetail,
+  TrainerPayment,
+} from './trainer.models';
 
 interface CourseFormBody {
-  [key: string]: string | undefined;
   title: string;
   description: string;
   labels: string;
@@ -14,7 +18,6 @@ interface CourseFormBody {
 }
 
 interface EpisodeFormBody {
-  [key: string]: string | undefined;
   title: string;
   description: string;
   labels: string;
@@ -47,6 +50,14 @@ export class TrainerService {
     return this.http.delete<void>(`${API_URL}/courses/${courseId}`);
   }
 
+  submitForReview(courseId: number) {
+    return this.http.post<TrainerCourse>(`${API_URL}/courses/${courseId}/submit`, null);
+  }
+
+  trainerPayments() {
+    return this.http.get<TrainerPayment[]>(`${API_URL}/payment-proofs/trainer`);
+  }
+
   addEpisode(courseId: number, body: EpisodeFormBody) {
     return this.http.post<TrainerChapter>(`${API_URL}/courses/${courseId}/chapters`, this.toParams(body));
   }
@@ -59,10 +70,10 @@ export class TrainerService {
     return this.http.delete<void>(`${API_URL}/chapters/${episodeId}`);
   }
 
-  private toParams(body: Record<string, string | undefined>): HttpParams {
+  private toParams(body: object): HttpParams {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(body)) {
-      if (value !== undefined && value !== '') {
+      if (typeof value === 'string' && value !== '') {
         params = params.set(key, value);
       }
     }

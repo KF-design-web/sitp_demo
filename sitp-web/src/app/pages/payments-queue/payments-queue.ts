@@ -11,13 +11,16 @@ import { ErrorSlip } from '../../ui/error-slip/error-slip';
 import { Button } from '../../ui/button/button';
 import { ConfirmModal } from '../../ui/confirm-modal/confirm-modal';
 import { LangService } from '../../core/lang.service';
+import { ToastService } from '../../core/toast.service';
 import { SessionService } from '../../core/session.service';
 
 type Verdict = 'approve' | 'reject';
 
+import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
+
 @Component({
   selector: 'app-payments-queue-page',
-  imports: [ErrorSlip, Button, ConfirmModal],
+  imports: [ErrorSlip, Button, ConfirmModal, InfinityLoader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-5xl px-8 py-8">
@@ -42,7 +45,9 @@ type Verdict = 'approve' | 'reject';
         }
 
         @if (loading()) {
-          <p class="mt-8 text-sm text-muted">{{ t('payments.loading') }}</p>
+          <div class="mt-8">
+            <app-infinity-loader [label]="t('payments.loading')" />
+          </div>
         }
 
         @if (!loading() && !error()) {
@@ -142,6 +147,7 @@ type Verdict = 'approve' | 'reject';
 export class PaymentsQueuePage {
   readonly paymentsService = inject(PaymentsService);
   private langService = inject(LangService);
+  private toast = inject(ToastService);
   private session = inject(SessionService);
 
   readonly rows = signal<PaymentProofRow[]>([]);
@@ -207,6 +213,9 @@ export class PaymentsQueuePage {
       next: () => {
         this.decidingId.set(null);
         this.ask.set(null);
+        this.toast.success(
+          this.t(ask.verdict === 'approve' ? 'toast.paymentApproved' : 'toast.paymentRejected'),
+        );
         this.load();
       },
       error: (err: { error?: { message?: string } }) => {

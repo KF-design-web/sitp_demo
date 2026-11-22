@@ -3,66 +3,77 @@ package com.example.sitp.course.service;
 import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
-import com.example.sitp.common.VideoStorageService;
 import com.example.sitp.course.CourseAccessGuard;
 import com.example.sitp.course.dto.ChapterCard;
 import com.example.sitp.course.dto.CourseDetailResponse;
 import com.example.sitp.course.dto.CourseResponse;
+import com.example.sitp.course.dto.CourseReviewResponse;
 import com.example.sitp.course.dto.ChapterRequest;
 import com.example.sitp.course.dto.ChapterResponse;
 import com.example.sitp.course.dto.CreateCourseRequest;
 import com.example.sitp.course.dto.MyCourseResponse;
 import com.example.sitp.course.dto.UpdateCourseRequest;
 import com.example.sitp.course.exception.CourseDeletionBlockedException;
+import com.example.sitp.course.exception.CourseHasPaymentHistoryException;
 import com.example.sitp.course.exception.ChapterNotFoundException;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.exception.CourseOwnershipException;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
+import com.example.sitp.course.model.CourseStatus;
 import com.example.sitp.course.repository.ChapterRepository;
 import com.example.sitp.course.repository.CourseRepository;
+import com.example.sitp.payment.repository.PaymentProofRepository;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.model.User;
 import com.example.sitp.user.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class CourseService {
+
+    private static final Logger log = LoggerFactory.getLogger(CourseService.class);
 
     private final CourseRepository courseRepository;
     private final ChapterRepository chapterRepository;
     private final CourseAccessGuard guard;
     private final RedeemableCodeRepository redeemableCodeRepository;
+    private final PaymentProofRepository paymentProofRepository;
     private final UserRepository userRepository;
-    private final VideoStorageService videoStorageService;
 
     public CourseService(CourseRepository courseRepository,
                          ChapterRepository chapterRepository,
                          CourseAccessGuard guard,
                          RedeemableCodeRepository redeemableCodeRepository,
-                         UserRepository userRepository,
-                         VideoStorageService videoStorageService) {
+                         PaymentProofRepository paymentProofRepository,
+                         UserRepository userRepository) {
 
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
         this.guard = guard;
         this.redeemableCodeRepository = redeemableCodeRepository;
+        this.paymentProofRepository = paymentProofRepository;
         this.userRepository = userRepository;
-        this.videoStorageService = videoStorageService;
     }
 
     public List<CourseResponse> getAll() {
         boolean priceVisible = isKnockerAMember();
 
         return courseRepository.findAll().stream()
+                .filter(course -> course.effectiveStatus() == CourseStatus.APPROVED)
                 .map(course -> CourseResponse.fromEntity(course, priceVisible))
                 .toList();
     }
@@ -70,6 +81,10 @@ public class CourseService {
     public CourseDetailResponse getById(Long courseId) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(CourseNotFoundException::new);
+
+        if (course.effectiveStatus() != CourseStatus.APPROVED) {
+            throw new CourseNotFoundException();
+        }
 
         Long memberId = knockerMemberId();
         if (!guard.canAccess(memberId, course.getId())) {
@@ -81,8 +96,7 @@ public class CourseService {
                 chapterRepository.findByCourseIdOrderByPositionAsc(courseId);
 
         List<ChapterCard> cards = chapters.stream()
-                .map(chapter -> ChapterCard.fromEntity(
-                        chapter, videoStorageService.resolvePlayableUrl(chapter.getVideoUrl())))
+                .map(chapter -> ChapterCard.fromEntity(chapter, chapter.getVideoUrl()))
                 .toList();
 
         return CourseDetailResponse.fromCards(course, cards, priceVisible);
@@ -127,6 +141,7 @@ public class CourseService {
                 .price(request.getPrice())
                 .targetAudience(request.getTargetAudience())
                 .trainer(trainer)
+                .status(CourseStatus.PENDING)
                 .build();
 
         return CourseResponse.fromEntity(courseRepository.save(course), true);
@@ -153,11 +168,22 @@ public class CourseService {
     public CourseResponse updateCourse(Long courseId, Long trainerId, UpdateCourseRequest request) {
         Course course = getCourseForTrainer(courseId, trainerId);
 
+        boolean contentChanged =
+                !Objects.equals(course.getTitle(), request.getTitle())
+                        || !Objects.equals(course.getDescription(), request.getDescription())
+                        || !Objects.equals(course.getLabels(), request.getLabels())
+                        || !Objects.equals(course.getThumbnailUrl(), request.getThumbnailUrl());
+
         course.setTitle(request.getTitle());
         course.setDescription(request.getDescription());
         course.setLabels(request.getLabels());
         course.setThumbnailUrl(request.getThumbnailUrl());
         course.setPrice(request.getPrice());
+
+        if (contentChanged && course.effectiveStatus() == CourseStatus.APPROVED) {
+            course.setStatus(CourseStatus.PENDING);
+            course.setReviewNote(null);
+        }
 
         return CourseResponse.fromEntity(courseRepository.save(course), true);
     }
@@ -169,8 +195,66 @@ public class CourseService {
         if (!redeemableCodeRepository.findByCourseId(courseId).isEmpty()) {
             throw new CourseDeletionBlockedException();
         }
+        if (paymentProofRepository.existsByCourseId(courseId)) {
+            throw new CourseHasPaymentHistoryException();
+        }
         chapterRepository.deleteByCourseId(courseId);
         courseRepository.delete(course);
+    }
+
+    @Transactional
+    public CourseResponse submitForReview(Long courseId, Long trainerId) {
+        Course course = getCourseForTrainer(courseId, trainerId);
+
+        if (course.effectiveStatus() == CourseStatus.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This course is already approved.");
+        }
+        course.setStatus(CourseStatus.PENDING);
+        course.setReviewNote(null);
+        return CourseResponse.fromEntity(courseRepository.save(course), true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CourseReviewResponse> pendingReview() {
+        return courseRepository.findByStatusOrderByIdAsc(CourseStatus.PENDING).stream()
+                .map(CourseReviewResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional
+    public CourseReviewResponse approveCourse(Long courseId, Long reviewerId) {
+        Course course = courseRepository.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        requirePending(course);
+
+        course.setStatus(CourseStatus.APPROVED);
+        course.setReviewNote(null);
+        log.info("Course {} approved by user {}.", courseId, reviewerId);
+        return CourseReviewResponse.fromEntity(courseRepository.save(course));
+    }
+
+    @Transactional
+    public CourseReviewResponse rejectCourse(Long courseId, Long reviewerId, String reason) {
+        Course course = courseRepository.findById(courseId).orElseThrow(CourseNotFoundException::new);
+        requirePending(course);
+
+        course.setStatus(CourseStatus.REJECTED);
+        course.setReviewNote(reason);
+        log.info("Course {} rejected by user {}: {}", courseId, reviewerId, reason);
+        return CourseReviewResponse.fromEntity(courseRepository.save(course));
+    }
+
+    private void requirePending(Course course) {
+        if (course.effectiveStatus() != CourseStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only a pending course can be reviewed.");
+        }
+    }
+
+    private void markForReview(Course course) {
+        if (course.effectiveStatus() == CourseStatus.APPROVED) {
+            course.setStatus(CourseStatus.PENDING);
+            course.setReviewNote(null);
+            courseRepository.save(course);
+        }
     }
 
     public CourseDetailResponse getTrainerCourseDetail(Long courseId, Long trainerId) {
@@ -185,6 +269,7 @@ public class CourseService {
     @Transactional
     public ChapterResponse createChapter(Long courseId, Long trainerId, ChapterRequest request) {
         Course course = getCourseForTrainer(courseId, trainerId);
+        markForReview(course);
 
         Chapter last = chapterRepository.findFirstByCourseIdOrderByPositionDesc(courseId);
         int position = request.getPosition() != null
@@ -207,6 +292,7 @@ public class CourseService {
     @Transactional
     public ChapterResponse updateChapter(Long chapterId, Long trainerId, ChapterRequest request) {
         Chapter chapter = chapterForTrainer(chapterId, trainerId);
+        markForReview(chapter.getCourse());
 
         chapter.setTitle(request.getTitle());
         chapter.setDescription(request.getDescription());
@@ -223,6 +309,7 @@ public class CourseService {
     @Transactional
     public void deleteChapter(Long chapterId, Long trainerId) {
         Chapter chapter = chapterForTrainer(chapterId, trainerId);
+        markForReview(chapter.getCourse());
 
         chapterRepository.delete(chapter);
     }

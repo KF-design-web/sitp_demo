@@ -24,6 +24,7 @@ export interface ChapterSummary {
   id: number;
   title: string;
   position: number;
+  thumbnailUrl: string | null;
   videoUrl: string | null;
 }
 

@@ -5,7 +5,6 @@ import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Course;
 import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallengeRepository;
 import com.example.sitp.user.model.Role;
 import com.example.sitp.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -44,8 +43,6 @@ class RedeemableCodeControllerMockMvcTest {
     @Autowired
     private UserRepository userRepository;
 
-    @Autowired
-    private CaptchaChallengeRepository captchaChallengeRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -54,7 +51,6 @@ class RedeemableCodeControllerMockMvcTest {
         codeRepository.deleteAll();
         sessionRepository.deleteAll();
         userRepository.deleteAll();
-        captchaChallengeRepository.deleteAll();
         courseRepository.deleteAll();
     }
 
@@ -80,25 +76,11 @@ class RedeemableCodeControllerMockMvcTest {
                 .build());
     }
 
-    private String[] freshCaptcha() throws Exception {
-        String body = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .get("/api/auth/captcha"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String id = body.replaceAll(".*\\\"id\\\":(\\d+).*", "$1").trim();
-        var challenge = captchaChallengeRepository.findById(Long.parseLong(id)).orElseThrow();
-        String[] parts = challenge.getQuestion().split(" ");
-        String answer = String.valueOf(Integer.parseInt(parts[0]) + Integer.parseInt(parts[2]));
-        return new String[]{id, answer};
-    }
-
     private jakarta.servlet.http.Cookie loginAndGrabCookie(String email) throws Exception {
-        String[] cap = freshCaptcha();
         String setCookie = mockMvc.perform(post("/api/auth/login")
                         .contentType("application/x-www-form-urlencoded")
                         .param("email", email)                        .param("password", "password123")
-                        .param("captchaId", cap[0])
-                        .param("captchaAnswer", cap[1]))
+                        .param("captchaToken", "test-token"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()

@@ -2,8 +2,6 @@ package com.example.sitp.auth;
 
 import com.example.sitp.access.model.Session;
 import com.example.sitp.access.repository.SessionRepository;
-import com.example.sitp.auth.captcha.CaptchaChallenge;
-import com.example.sitp.auth.captcha.CaptchaService;
 import com.example.sitp.auth.exception.EmailAlreadyExistsException;
 import com.example.sitp.auth.exception.InvalidCredentialsException;
 import com.example.sitp.auth.exception.UsernameAlreadyExistsException;
@@ -43,13 +41,9 @@ class AuthServiceTest {
     @Autowired
     private SessionRepository sessionRepository;
 
-    @Autowired
-    private CaptchaService captchaService;
-
     private RegisterRequest registerRequest(String email) {
         String username = email.substring(0, email.indexOf('@'))
                 .replaceAll("[^a-z0-9._-]", "");
-        CaptchaChallenge captcha = captchaService.issue();
         return RegisterRequest.builder()
                 .email(email)
                 .username(username)
@@ -58,15 +52,8 @@ class AuthServiceTest {
                 .gender(Gender.FEMALE)
                 .password("password123")
                 .passwordConfirm("password123")
-                .captchaId(String.valueOf(captcha.getId()))
-                .captchaAnswer(answerOf(captcha))
+                .captchaToken("test-token")
                 .build();
-    }
-
-    private static String answerOf(CaptchaChallenge captcha) {
-        String[] parts = captcha.getQuestion().split(" ");
-        int sum = Integer.parseInt(parts[0]) + Integer.parseInt(parts[2]);
-        return String.valueOf(sum);
     }
 
     private void deleteAllRows() {
@@ -136,16 +123,13 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_withAConsumedCaptcha_throwsBeforeAnythingElse() {
+    void register_withoutACaptchaToken_throwsBeforeAnythingElse() {
         deleteAllRows();
-        RegisterRequest first = registerRequest("ana@mail.com");
-        authService.register(first);
 
-        RegisterRequest second = registerRequest("bob@mail.com");
-        second.setCaptchaId(first.getCaptchaId());
-        second.setCaptchaAnswer(first.getCaptchaAnswer());
+        RegisterRequest noCaptcha = registerRequest("bob@mail.com");
+        noCaptcha.setCaptchaToken(" ");
 
-        assertThatThrownBy(() -> authService.register(second))
+        assertThatThrownBy(() -> authService.register(noCaptcha))
                 .isInstanceOf(com.example.sitp.auth.exception.InvalidCaptchaException.class);
         assertThat(userRepository.existsByEmail("bob@mail.com")).isFalse();
     }
@@ -263,12 +247,10 @@ class AuthServiceTest {
 
 
     private LoginRequest loginRequest(String email, String password) {
-        CaptchaChallenge captcha = captchaService.issue();
         return LoginRequest.builder()
                 .email(email)
                 .password(password)
-                .captchaId(String.valueOf(captcha.getId()))
-                .captchaAnswer(answerOf(captcha))
+                .captchaToken("test-token")
                 .build();
     }
 
