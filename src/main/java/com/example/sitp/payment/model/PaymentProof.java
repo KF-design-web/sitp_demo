@@ -48,6 +48,9 @@ public class PaymentProof {
     @Column(name = "payment_method", length = 60, nullable = false)
     private String paymentMethod;
 
+    @Column(name = "transaction_reference", length = 100)
+    private String transactionReference;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private PaymentProofStatus status;

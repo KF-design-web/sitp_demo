@@ -4,6 +4,7 @@ import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.course.CourseAccessGuard;
+import com.example.sitp.course.VideoLink;
 import com.example.sitp.course.dto.ChapterCard;
 import com.example.sitp.course.dto.CourseDetailResponse;
 import com.example.sitp.course.dto.CourseResponse;
@@ -18,11 +19,16 @@ import com.example.sitp.course.exception.CourseHasPaymentHistoryException;
 import com.example.sitp.course.exception.ChapterNotFoundException;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.exception.CourseOwnershipException;
+import com.example.sitp.course.exception.InvalidVideoLinkException;
+import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
+import com.example.sitp.course.model.CourseReviewLog;
 import com.example.sitp.course.model.CourseStatus;
+import com.example.sitp.course.repository.ChapterNoteRepository;
 import com.example.sitp.course.repository.ChapterRepository;
 import com.example.sitp.course.repository.CourseRepository;
+import com.example.sitp.course.repository.CourseReviewLogRepository;
 import com.example.sitp.payment.repository.PaymentProofRepository;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.model.User;
@@ -39,7 +45,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -49,24 +58,30 @@ public class CourseService {
 
     private final CourseRepository courseRepository;
     private final ChapterRepository chapterRepository;
+    private final ChapterNoteRepository noteRepository;
     private final CourseAccessGuard guard;
     private final RedeemableCodeRepository redeemableCodeRepository;
     private final PaymentProofRepository paymentProofRepository;
     private final UserRepository userRepository;
+    private final CourseReviewLogRepository reviewLogRepository;
 
     public CourseService(CourseRepository courseRepository,
                          ChapterRepository chapterRepository,
+                         ChapterNoteRepository noteRepository,
                          CourseAccessGuard guard,
                          RedeemableCodeRepository redeemableCodeRepository,
                          PaymentProofRepository paymentProofRepository,
-                         UserRepository userRepository) {
+                         UserRepository userRepository,
+                         CourseReviewLogRepository reviewLogRepository) {
 
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
+        this.noteRepository = noteRepository;
         this.guard = guard;
         this.redeemableCodeRepository = redeemableCodeRepository;
         this.paymentProofRepository = paymentProofRepository;
         this.userRepository = userRepository;
+        this.reviewLogRepository = reviewLogRepository;
     }
 
     public List<CourseResponse> getAll() {
@@ -111,12 +126,38 @@ public class CourseService {
         List<RedeemableCode> codes = redeemableCodeRepository
                 .findByClaimantIdAndStatus(userId, RedeemableCodeStatus.ACTIVE);
 
-        List<MyCourseResponse> result = new ArrayList<>();
+        Map<Long, Course> courses = new LinkedHashMap<>();
+        Map<Long, RedeemableCode> grants = new LinkedHashMap<>();
+        RedeemableCode bestInternCode = null;
+
         for (RedeemableCode code : codes) {
             Course course = code.getCourse();
-            boolean revoked = code.getStatus() == RedeemableCodeStatus.REVOKED;
-            boolean expired = isExpired(code);
-            boolean valid = !revoked && !expired;
+            if (course.effectiveStatus() != CourseStatus.APPROVED) {
+                continue;
+            }
+            putBestGrant(courses, grants, course, code);
+            if (user.getAccountType() == AccountType.INTERN
+                    && course.getTargetAudience() == Audience.INTERN
+                    && !isExpired(code)
+                    && (bestInternCode == null || isBetterGrant(code, bestInternCode))) {
+                bestInternCode = code;
+            }
+        }
+
+        if (bestInternCode != null) {
+            for (Course course : courseRepository.findAll()) {
+                if (course.effectiveStatus() == CourseStatus.APPROVED
+                        && course.getTargetAudience() == Audience.INTERN) {
+                    courses.put(course.getId(), course);
+                    grants.put(course.getId(), bestInternCode);
+                }
+            }
+        }
+
+        List<MyCourseResponse> result = new ArrayList<>();
+        for (Map.Entry<Long, Course> entry : courses.entrySet()) {
+            Course course = entry.getValue();
+            RedeemableCode code = grants.get(entry.getKey());
 
             result.add(MyCourseResponse.builder()
                     .courseId(course.getId())
@@ -124,10 +165,40 @@ public class CourseService {
                     .targetAudience(course.getTargetAudience().name())
                     .codeStatus(code.getStatus().name())
                     .accessUntil(computeAccessUntil(user, code))
-                    .accessValid(valid)
+                    .accessValid(!isExpired(code))
                     .build());
         }
         return result;
+    }
+
+    private void putBestGrant(Map<Long, Course> courses,
+                              Map<Long, RedeemableCode> grants,
+                              Course course,
+                              RedeemableCode candidate) {
+        RedeemableCode current = grants.get(course.getId());
+        if (current == null || isBetterGrant(candidate, current)) {
+            courses.put(course.getId(), course);
+            grants.put(course.getId(), candidate);
+        }
+    }
+
+    private boolean isBetterGrant(RedeemableCode candidate, RedeemableCode current) {
+        boolean candidateExpired = isExpired(candidate);
+        boolean currentExpired = isExpired(current);
+        if (candidateExpired != currentExpired) {
+            return !candidateExpired;
+        }
+        if (candidate.getValidityDays() == null) {
+            return current.getValidityDays() != null;
+        }
+        if (current.getValidityDays() == null) {
+            return false;
+        }
+        if (candidate.getRedeemedAt() == null || current.getRedeemedAt() == null) {
+            return false;
+        }
+        return candidate.getRedeemedAt().plusDays(candidate.getValidityDays())
+                .isAfter(current.getRedeemedAt().plusDays(current.getValidityDays()));
     }
 
     public CourseResponse createCourse(CreateCourseRequest request, Long trainerId) {
@@ -198,7 +269,9 @@ public class CourseService {
         if (paymentProofRepository.existsByCourseId(courseId)) {
             throw new CourseHasPaymentHistoryException();
         }
+        noteRepository.deleteByCourseId(courseId);
         chapterRepository.deleteByCourseId(courseId);
+        reviewLogRepository.deleteByCourseId(courseId);
         courseRepository.delete(course);
     }
 
@@ -211,6 +284,7 @@ public class CourseService {
         }
         course.setStatus(CourseStatus.PENDING);
         course.setReviewNote(null);
+        course.setReviewedAt(null);
         return CourseResponse.fromEntity(courseRepository.save(course), true);
     }
 
@@ -221,15 +295,49 @@ public class CourseService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<CourseReviewResponse> reviewHistory() {
+        Map<Long, String> decidedBy = latestReviewerNames();
+        return courseRepository.findAllByOrderByIdDesc().stream()
+                .map(course -> CourseReviewResponse.fromEntity(course, decidedBy.get(course.getId())))
+                .toList();
+    }
+
+    private Map<Long, String> latestReviewerNames() {
+        Map<Long, String> names = new HashMap<>();
+        for (CourseReviewLog entry : reviewLogRepository.findAllByOrderByIdDesc()) {
+            User reviewer = entry.getReviewer();
+            names.putIfAbsent(entry.getCourse().getId(),
+                    (reviewer.getFirstName() + " " + reviewer.getLastName()).trim());
+        }
+        return names;
+    }
+
+    public static final LocalDateTime LEGACY_REVIEW_STAMP = LocalDateTime.of(2026, 11, 23, 0, 0);
+
+    @Transactional
+    public int backfillLegacyReviewedAt() {
+        int stamped = courseRepository.stampReviewedAt(
+                LEGACY_REVIEW_STAMP, List.of(CourseStatus.APPROVED, CourseStatus.REJECTED));
+        if (stamped > 0) {
+            log.info("Backfilled reviewed_at for {} legacy decided course(s).", stamped);
+        }
+        return stamped;
+    }
+
     @Transactional
     public CourseReviewResponse approveCourse(Long courseId, Long reviewerId) {
         Course course = courseRepository.findById(courseId).orElseThrow(CourseNotFoundException::new);
         requirePending(course);
 
+        LocalDateTime decidedAt = LocalDateTime.now();
         course.setStatus(CourseStatus.APPROVED);
         course.setReviewNote(null);
+        course.setReviewedAt(decidedAt);
+        Course saved = courseRepository.save(course);
+        recordDecision(saved, reviewerId, CourseStatus.APPROVED, null, decidedAt);
         log.info("Course {} approved by user {}.", courseId, reviewerId);
-        return CourseReviewResponse.fromEntity(courseRepository.save(course));
+        return CourseReviewResponse.fromEntity(saved);
     }
 
     @Transactional
@@ -237,10 +345,25 @@ public class CourseService {
         Course course = courseRepository.findById(courseId).orElseThrow(CourseNotFoundException::new);
         requirePending(course);
 
+        LocalDateTime decidedAt = LocalDateTime.now();
         course.setStatus(CourseStatus.REJECTED);
         course.setReviewNote(reason);
+        course.setReviewedAt(decidedAt);
+        Course saved = courseRepository.save(course);
+        recordDecision(saved, reviewerId, CourseStatus.REJECTED, reason, decidedAt);
         log.info("Course {} rejected by user {}: {}", courseId, reviewerId, reason);
-        return CourseReviewResponse.fromEntity(courseRepository.save(course));
+        return CourseReviewResponse.fromEntity(saved);
+    }
+
+    private void recordDecision(Course course, Long reviewerId, CourseStatus decision,
+                                String note, LocalDateTime decidedAt) {
+        reviewLogRepository.save(CourseReviewLog.builder()
+                .course(course)
+                .reviewer(userRepository.getReferenceById(reviewerId))
+                .decision(decision)
+                .note(note)
+                .decidedAt(decidedAt)
+                .build());
     }
 
     private void requirePending(Course course) {
@@ -253,6 +376,7 @@ public class CourseService {
         if (course.effectiveStatus() == CourseStatus.APPROVED) {
             course.setStatus(CourseStatus.PENDING);
             course.setReviewNote(null);
+            course.setReviewedAt(null);
             courseRepository.save(course);
         }
     }
@@ -269,6 +393,7 @@ public class CourseService {
     @Transactional
     public ChapterResponse createChapter(Long courseId, Long trainerId, ChapterRequest request) {
         Course course = getCourseForTrainer(courseId, trainerId);
+        requireSupportedVideoLink(request.getVideoUrl());
         markForReview(course);
 
         Chapter last = chapterRepository.findFirstByCourseIdOrderByPositionDesc(courseId);
@@ -292,6 +417,7 @@ public class CourseService {
     @Transactional
     public ChapterResponse updateChapter(Long chapterId, Long trainerId, ChapterRequest request) {
         Chapter chapter = chapterForTrainer(chapterId, trainerId);
+        requireSupportedVideoLink(request.getVideoUrl());
         markForReview(chapter.getCourse());
 
         chapter.setTitle(request.getTitle());
@@ -311,7 +437,14 @@ public class CourseService {
         Chapter chapter = chapterForTrainer(chapterId, trainerId);
         markForReview(chapter.getCourse());
 
+        noteRepository.deleteByChapterId(chapterId);
         chapterRepository.delete(chapter);
+    }
+
+    private void requireSupportedVideoLink(String videoUrl) {
+        if (!VideoLink.isSupported(videoUrl)) {
+            throw new InvalidVideoLinkException();
+        }
     }
 
     private Chapter chapterForTrainer(Long chapterId, Long trainerId) {

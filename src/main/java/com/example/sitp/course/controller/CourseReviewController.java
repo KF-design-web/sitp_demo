@@ -38,6 +38,13 @@ public class CourseReviewController {
         return courseService.pendingReview();
     }
 
+    @Operation(summary = "Every course the reviewers have seen, pending or decided")
+    @GetMapping("/history")
+    public List<CourseReviewResponse> history() {
+        requireReviewer();
+        return courseService.reviewHistory();
+    }
+
     @Operation(summary = "Approve a pending course")
     @PostMapping("/{id}/approve")
     public CourseReviewResponse approve(@PathVariable Long id) {

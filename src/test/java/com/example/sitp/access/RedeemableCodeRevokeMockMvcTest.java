@@ -149,7 +149,8 @@ class RedeemableCodeRevokeMockMvcTest {
                 .andExpect(jsonPath("$.status").value("REVOKED"))
                 .andExpect(jsonPath("$.courseTitle").value("Git Foundations"))
                 .andExpect(jsonPath("$.claimantUsername").doesNotExist())
-                .andExpect(jsonPath("$.redeemedAt").doesNotExist());
+                .andExpect(jsonPath("$.redeemedAt").doesNotExist())
+                .andExpect(jsonPath("$.revokedAt").isNotEmpty());
 
         mockMvc.perform(post("/api/codes/" + codeString + "/revoke").cookie(bossCookie))
                 .andExpect(status().isConflict())

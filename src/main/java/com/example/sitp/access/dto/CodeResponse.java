@@ -38,6 +38,10 @@ public class CodeResponse {
     private final String claimantUsername;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "When the code was revoked (null while active).")
+    private final LocalDateTime revokedAt;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(description = "When the code row was created.")
     private final LocalDateTime createdAt;
 
@@ -49,6 +53,7 @@ public class CodeResponse {
                 .courseTitle(code.getCourse().getTitle())
                 .status(code.getStatus())
                 .redeemedAt(code.getRedeemedAt())
+                .revokedAt(code.getRevokedAt())
                 .claimantUsername(code.getClaimant() != null ? code.getClaimant().getUsername() : null)
                 .createdAt(code.getCreatedAt())
                 .build();

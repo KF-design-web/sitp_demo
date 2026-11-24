@@ -17,11 +17,15 @@ import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.model.User;
 import com.example.sitp.user.repository.UserRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -89,10 +93,74 @@ public class RedeemableCodeService {
     }
 
     @Transactional(readOnly = true)
-    public List<RedeemableCode> listCodesForCourse(Long courseId) {
-        Course course = courseRepository.findById(courseId)
-                .orElseThrow(CourseNotFoundException::new);
-        return codeRepository.findByCourseId(course.getId());
+    public List<RedeemableCode> listCodes(Long courseId,
+                                          RedeemableCodeStatus status,
+                                          Boolean claimed,
+                                          LocalDate createdFrom,
+                                          LocalDate createdTo,
+                                          LocalDate revokedFrom,
+                                          LocalDate revokedTo,
+                                          String search,
+                                          String claimant,
+                                          String sort) {
+        if (createdFrom != null && createdTo != null && createdFrom.isAfter(createdTo)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The created-from date must not be after the created-to date.");
+        }
+        if (revokedFrom != null && revokedTo != null && revokedFrom.isAfter(revokedTo)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The revoked-from date must not be after the revoked-to date.");
+        }
+
+        boolean oldestFirst = "oldest".equalsIgnoreCase(sort == null ? "" : sort.trim());
+        if (sort != null && !sort.isBlank() && !oldestFirst
+                && !"newest".equalsIgnoreCase(sort.trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Sort must be newest or oldest.");
+        }
+
+        Specification<RedeemableCode> filter = (root, query, cb) -> {
+            List<Predicate> where = new ArrayList<>();
+            if (courseId != null) {
+                where.add(cb.equal(root.get("course").get("id"), courseId));
+            }
+            if (status != null) {
+                where.add(cb.equal(root.get("status"), status));
+            }
+            if (claimed != null) {
+                where.add(claimed ? cb.isNotNull(root.get("claimant")) : cb.isNull(root.get("claimant")));
+            }
+            if (createdFrom != null) {
+                where.add(cb.greaterThanOrEqualTo(root.get("createdAt"),
+                        createdFrom.atStartOfDay()));
+            }
+            if (createdTo != null) {
+                where.add(cb.lessThan(root.get("createdAt"),
+                        createdTo.plusDays(1).atStartOfDay()));
+            }
+            if (revokedFrom != null) {
+                where.add(cb.greaterThanOrEqualTo(root.get("revokedAt"),
+                        revokedFrom.atStartOfDay()));
+            }
+            if (revokedTo != null) {
+                where.add(cb.lessThan(root.get("revokedAt"),
+                        revokedTo.plusDays(1).atStartOfDay()));
+            }
+            if (search != null && !search.isBlank()) {
+                where.add(cb.like(cb.lower(root.get("code")),
+                        "%" + search.trim().toLowerCase() + "%"));
+            }
+            if (claimant != null && !claimant.isBlank()) {
+                where.add(cb.like(cb.lower(root.get("claimant").get("username")),
+                        "%" + claimant.trim().toLowerCase() + "%"));
+            }
+            return cb.and(where.toArray(new Predicate[0]));
+        };
+
+        Sort order = oldestFirst
+                ? Sort.by(Sort.Direction.ASC, "createdAt")
+                : Sort.by(Sort.Direction.DESC, "createdAt");
+        return codeRepository.findAll(filter, order);
     }
 
     @Transactional
@@ -146,6 +214,7 @@ public class RedeemableCodeService {
         }
 
         code.setStatus(RedeemableCodeStatus.REVOKED);
+        code.setRevokedAt(LocalDateTime.now());
         RedeemableCode saved = codeRepository.save(code);
         return CodeResponse.fromEntity(saved);
     }

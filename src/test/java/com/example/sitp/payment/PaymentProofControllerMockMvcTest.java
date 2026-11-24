@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -184,6 +185,7 @@ class PaymentProofControllerMockMvcTest {
                         .param("courseId", String.valueOf(course.getId()))
                         .param("amount", "49.90")
                         .param("paymentMethod", "MTN Mobile Money")
+                        .param("transactionReference", "MOMO-778812")
                         .cookie(cookie))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"))
@@ -191,6 +193,7 @@ class PaymentProofControllerMockMvcTest {
                 .andExpect(jsonPath("$.courseTitle").value("Git Foundations"))
                 .andExpect(jsonPath("$.amount").value(49.90))
                 .andExpect(jsonPath("$.paymentMethod").value("MTN Mobile Money"))
+                .andExpect(jsonPath("$.transactionReference").value("MOMO-778812"))
                 .andExpect(jsonPath("$.decidedAt").doesNotExist());
 
         assertThat(paymentProofRepository.findAll()).hasSize(1);
@@ -224,6 +227,7 @@ class PaymentProofControllerMockMvcTest {
                         .param("courseId", String.valueOf(course.getId()))
                         .param("amount", "49.90")
                         .param("paymentMethod", "MTN Mobile Money")
+                        .param("transactionReference", "MOMO-000001")
                         .cookie(cookie))
                 .andExpect(status().isCreated());
 
@@ -232,6 +236,7 @@ class PaymentProofControllerMockMvcTest {
                         .param("courseId", String.valueOf(course.getId()))
                         .param("amount", "49.90")
                         .param("paymentMethod", "Orange Money")
+                        .param("transactionReference", "OM-000002")
                         .cookie(cookie))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
@@ -285,6 +290,31 @@ class PaymentProofControllerMockMvcTest {
                 .andExpect(jsonPath("$[0].status").value("PENDING"))
                 .andExpect(jsonPath("$[0].uploaderUsername").value("buyer.one"))
                 .andExpect(jsonPath("$[0].courseTitle").value("Git Foundations"));
+    }
+
+    @Test
+    void history_readsPendingAndDecided_forBothQueueViewers_200() throws Exception {
+        cleanTables();
+        User buyer = seedUser("buyer.one", Role.TRAINEE, AccountType.OUTSIDER);
+        seedUser("assistant.one", Role.ADMIN_ASSISTANT, AccountType.OUTSIDER);
+        seedUser("boss.one", Role.BOSS, AccountType.OUTSIDER);
+        Course course = outsiderCourseFor("Git Foundations");
+        pendingProof(buyer, course);
+        PaymentProof decided = pendingProof(buyer, course);
+        decided.setStatus(PaymentProofStatus.APPROVED);
+        decided.setDecidedAt(java.time.LocalDateTime.now());
+        paymentProofRepository.save(decided);
+        jakarta.servlet.http.Cookie assistant = loginAndGrabCookie("assistant.one@mail.com");
+        jakarta.servlet.http.Cookie boss = loginAndGrabCookie("boss.one@mail.com");
+
+        mockMvc.perform(get("/api/payment-proofs/history").cookie(assistant))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[*].status", containsInAnyOrder("PENDING", "APPROVED")));
+
+        mockMvc.perform(get("/api/payment-proofs/history").cookie(boss))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
     }
 
     @Test
@@ -428,5 +458,87 @@ class PaymentProofControllerMockMvcTest {
 
         mockMvc.perform(get("/api/payment-proofs/" + proof.getId() + "/receipt"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void paymentMethods_200_theFixedFour_andAnonymousIsLocked() throws Exception {
+        cleanTables();
+        seedUser("buyer.one", Role.TRAINEE, AccountType.OUTSIDER);
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("buyer.one@mail.com");
+
+        mockMvc.perform(get("/api/payment-methods"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/payment-methods").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(4)))
+                .andExpect(jsonPath("$[0].value").value("MTN_MOBILE_MONEY"))
+                .andExpect(jsonPath("$[0].label").value("MTN Mobile Money"))
+                .andExpect(jsonPath("$[0].referenceRequired").value(true))
+                .andExpect(jsonPath("$[1].value").value("ORANGE_MONEY"))
+                .andExpect(jsonPath("$[2].value").value("BANK_TRANSFER"))
+                .andExpect(jsonPath("$[3].value").value("CASH_AT_OFFICE"))
+                .andExpect(jsonPath("$[3].referenceRequired").value(false));
+    }
+
+    @Test
+    void unknownMethod_earnsTheHonest400_andStoresNothing() throws Exception {
+        cleanTables();
+        seedUser("buyer.one", Role.TRAINEE, AccountType.OUTSIDER);
+        Course course = outsiderCourseFor("Git Foundations");
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("buyer.one@mail.com");
+
+        mockMvc.perform(multipart("/api/payment-proofs")
+                        .file(new MockMultipartFile("receipt", "receipt.png", "image/png", "receipt-bytes".getBytes()))
+                        .param("courseId", String.valueOf(course.getId()))
+                        .param("amount", "49.90")
+                        .param("paymentMethod", "Bitcoin")
+                        .param("transactionReference", "TX-1")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Unknown payment method. Pick one from the payment-method list."));
+
+        assertThat(paymentProofRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void nonCashWithoutReference_earnsTheHonest400() throws Exception {
+        cleanTables();
+        seedUser("buyer.one", Role.TRAINEE, AccountType.OUTSIDER);
+        Course course = outsiderCourseFor("Git Foundations");
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("buyer.one@mail.com");
+
+        mockMvc.perform(multipart("/api/payment-proofs")
+                        .file(new MockMultipartFile("receipt", "receipt.png", "image/png", "receipt-bytes".getBytes()))
+                        .param("courseId", String.valueOf(course.getId()))
+                        .param("amount", "49.90")
+                        .param("paymentMethod", "Bank transfer")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("A transaction reference is required for this payment method."));
+
+        assertThat(paymentProofRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void cashWithoutReference_201_andTheReferenceStaysEmpty() throws Exception {
+        cleanTables();
+        seedUser("buyer.one", Role.TRAINEE, AccountType.OUTSIDER);
+        Course course = outsiderCourseFor("Git Foundations");
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("buyer.one@mail.com");
+
+        mockMvc.perform(multipart("/api/payment-proofs")
+                        .file(new MockMultipartFile("receipt", "receipt.png", "image/png", "receipt-bytes".getBytes()))
+                        .param("courseId", String.valueOf(course.getId()))
+                        .param("amount", "49.90")
+                        .param("paymentMethod", "Cash at the office")
+                        .cookie(cookie))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentMethod").value("Cash at the office"))
+                .andExpect(jsonPath("$.transactionReference").doesNotExist());
+
+        assertThat(paymentProofRepository.findAll()).hasSize(1);
     }
 }

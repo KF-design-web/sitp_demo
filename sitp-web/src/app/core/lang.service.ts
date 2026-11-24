@@ -21,6 +21,14 @@ export class LangService {
     'This payment proof was already decided.': 'error.api.proof-already-decided',
     'Payment proof not found.': 'error.api.proof-not-found',
     'The receipt file is required.': 'error.api.receipt-required',
+    'Receipt storage is unavailable.': 'error.api.receipt-storage',
+    'Unknown payment method. Pick one from the payment-method list.': 'error.api.unknown-payment-method',
+    'A transaction reference is required for this payment method.': 'error.api.reference-required',
+    'Paste a full video link starting with http:// or https:// (YouTube, Vimeo or a direct video).': 'error.api.video-link',
+    'Note not found.': 'error.api.note-not-found',
+    'Episode not found.': 'error.api.chapter-not-found',
+    'body: Note text is required.': 'error.api.note-required',
+    'body: A note is at most 2000 characters.': 'error.api.note-too-long',
   };
 
   readonly lang = signal<Lang>(

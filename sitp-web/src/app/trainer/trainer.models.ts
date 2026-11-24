@@ -48,6 +48,8 @@ export interface ReviewCourse {
   price?: number | null;
   status: CourseStatus;
   reviewNote?: string | null;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
   trainerId: number | null;
   trainerName: string | null;
 }

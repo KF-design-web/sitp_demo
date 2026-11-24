@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Getter
 @Builder
@@ -22,10 +23,16 @@ public class CourseReviewResponse {
     private final BigDecimal price;
     private final CourseStatus status;
     private final String reviewNote;
+    private final LocalDateTime reviewedAt;
+    private final String reviewedBy;
     private final Long trainerId;
     private final String trainerName;
 
     public static CourseReviewResponse fromEntity(Course course) {
+        return fromEntity(course, null);
+    }
+
+    public static CourseReviewResponse fromEntity(Course course, String reviewedBy) {
         User trainer = course.getTrainer();
         String trainerName = null;
         if (trainer != null) {
@@ -41,6 +48,8 @@ public class CourseReviewResponse {
                 .price(course.getPrice())
                 .status(course.effectiveStatus())
                 .reviewNote(course.getReviewNote())
+                .reviewedAt(course.getReviewedAt())
+                .reviewedBy(reviewedBy)
                 .trainerId(trainer == null ? null : trainer.getId())
                 .trainerName(trainerName)
                 .build();

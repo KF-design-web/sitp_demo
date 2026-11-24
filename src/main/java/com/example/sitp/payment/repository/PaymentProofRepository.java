@@ -10,6 +10,8 @@ public interface PaymentProofRepository extends JpaRepository<PaymentProof, Long
 
     List<PaymentProof> findByStatus(PaymentProofStatus status);
 
+    List<PaymentProof> findAllByOrderByCreatedAtDesc();
+
     List<PaymentProof> findByUploaderId(Long uploaderId);
 
     List<PaymentProof> findByCourseTrainerIdOrderByCreatedAtDesc(Long trainerId);
