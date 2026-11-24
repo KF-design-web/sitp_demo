@@ -144,11 +144,21 @@ class DuplicateRedeemLawMockMvcTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("You already have access to this course."));
 
-        mockMvc.perform(get("/api/codes").param("courseId", String.valueOf(c.getId())).cookie(bossCookie))
+        mockMvc.perform(get("/api/codes")
+                        .param("courseId", String.valueOf(c.getId()))
+                        .param("claimed", "true")
+                        .cookie(bossCookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].claimantUsername").value("plain.trainee"))
-                .andExpect(jsonPath("$[1].claimantUsername").doesNotExist());
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].claimantUsername").value("plain.trainee"));
+
+        mockMvc.perform(get("/api/codes")
+                        .param("courseId", String.valueOf(c.getId()))
+                        .param("claimed", "false")
+                        .cookie(bossCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].claimantUsername").doesNotExist());
     }
 
     @Test

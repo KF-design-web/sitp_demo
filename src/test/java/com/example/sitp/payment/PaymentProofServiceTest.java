@@ -96,6 +96,7 @@ class PaymentProofServiceTest {
         request.setCourseId(courseId);
         request.setAmount(new BigDecimal("49.90"));
         request.setPaymentMethod("MTN Mobile Money");
+        request.setTransactionReference("MOMO-123456");
         request.setReceipt(new MockMultipartFile(
                 "receipt", "receipt.png", "image/png", "receipt-bytes".getBytes()));
         return request;

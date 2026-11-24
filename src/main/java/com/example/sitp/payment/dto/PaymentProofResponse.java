@@ -19,6 +19,7 @@ public class PaymentProofResponse {
     private Long courseId;
     private String courseTitle;
     private String paymentMethod;
+    private String transactionReference;
     private BigDecimal amount;
     private String fileUrl;
     private PaymentProofStatus status;
@@ -34,6 +35,7 @@ public class PaymentProofResponse {
                 .courseId(proof.getCourse().getId())
                 .courseTitle(proof.getCourse().getTitle())
                 .paymentMethod(proof.getPaymentMethod())
+                .transactionReference(proof.getTransactionReference())
                 .amount(proof.getAmount())
                 .fileUrl(proof.getFileUrl())
                 .status(proof.getStatus())

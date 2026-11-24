@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CourseService } from '../../courses/courses.service';
 import { ChapterSummary, CourseDetail } from '../../courses/courses.models';
 import { formatXaf } from '../../courses/format-xaf';
@@ -14,6 +14,7 @@ import { youtubeThumbnailUrl } from '../../core/video-thumbnail';
 import { CodesService } from '../../codes/codes.service';
 import { RedeemConfirmation } from '../../codes/codes.models';
 import { PaymentsService } from '../../payments/payments.service';
+import { PaymentMethodOption } from '../../payments/payments.models';
 import { SessionService } from '../../core/session.service';
 import { ErrorSlip } from '../../ui/error-slip/error-slip';
 import { Button } from '../../ui/button/button';
@@ -23,7 +24,7 @@ import { ToastService } from '../../core/toast.service';
 
 @Component({
   selector: 'app-course-detail-page',
-  imports: [ErrorSlip, Button, InfinityLoader],
+  imports: [ErrorSlip, Button, InfinityLoader, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mx-auto max-w-4xl px-8 py-8">
@@ -101,13 +102,17 @@ import { ToastService } from '../../core/toast.service';
                     <label class="block text-sm font-medium text-ink" for="pane-method">
                       {{ t('payments.pane-method-label') }}
                     </label>
-                    <input
+                    <select
                       id="pane-method"
-                      type="text"
                       class="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary"
                       [value]="paneMethod()"
-                      (input)="onPaneMethodInput($event)"
-                    />
+                      (change)="onPaneMethodChange($event)"
+                    >
+                      <option value="">{{ t('payments.pane-method-placeholder') }}</option>
+                      @for (method of paymentMethods(); track method.value) {
+                        <option [value]="method.value">{{ t('payments.method-' + method.value) }}</option>
+                      }
+                    </select>
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-ink" for="pane-amount">
@@ -123,6 +128,22 @@ import { ToastService } from '../../core/toast.service';
                     />
                   </div>
                 </div>
+
+                @if (referenceRequired()) {
+                  <div class="mt-4">
+                    <label class="block text-sm font-medium text-ink" for="pane-reference">
+                      {{ t('payments.pane-reference-label') }}
+                    </label>
+                    <input
+                      id="pane-reference"
+                      type="text"
+                      class="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+                      [value]="paneReference()"
+                      (input)="onPaneReferenceInput($event)"
+                    />
+                    <p class="mt-1 text-xs text-muted">{{ t('payments.pane-reference-hint') }}</p>
+                  </div>
+                }
 
                 <label class="mt-4 inline-block cursor-pointer rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:border-primary focus-within:outline-none focus-within:ring-2 focus-within:ring-primary">
                   {{ t('payments.pane-receipt-choose') }}
@@ -214,29 +235,44 @@ import { ToastService } from '../../core/toast.service';
         <h2 class="mt-10 text-xl font-semibold text-ink">{{ t('detail.chapters-heading') }}</h2>
         <ol class="mt-4 space-y-3">
           @for (chapter of course()!.chapters; track chapter.id) {
-            <li class="flex items-center gap-4 rounded-xl border border-line bg-surface p-4 shadow-card">
-              <span class="w-8 text-center text-lg font-bold text-primary">{{ chapter.position }}</span>
-              <div class="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-primary-soft to-line">
-                @if (chapterThumbnail(chapter) && !thumbFailed().has(chapter.id)) {
-                  <img
-                    [src]="chapterThumbnail(chapter)"
-                    [alt]="tText(chapter.title)"
-                    class="h-full w-full object-cover"
-                    (error)="failThumbnail(chapter.id)"
-                  />
-                } @else {
-                  <div class="absolute inset-0 flex items-center justify-center">
-                    <svg viewBox="0 0 24 24" class="h-6 w-6 text-primary" fill="currentColor" aria-hidden="true">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  </div>
-                }
-              </div>
-              <span class="flex-1 font-medium text-ink">{{ tText(chapter.title) || t('detail.chapter-fallback-title') }}</span>
+            <li>
+              <a
+                [routerLink]="['/learn', course()!.id, chapter.id]"
+                class="flex items-center gap-4 rounded-xl border border-line bg-surface p-4 shadow-card transition hover:border-primary"
+              >
+                <span class="w-8 text-center text-lg font-bold text-primary">{{ chapter.position }}</span>
+                <div class="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-primary-soft to-line">
+                  @if (chapterThumbnail(chapter) && !thumbFailed().has(chapter.id)) {
+                    <img
+                      [src]="chapterThumbnail(chapter)"
+                      [alt]="tText(chapter.title)"
+                      class="h-full w-full object-cover"
+                      (error)="failThumbnail(chapter.id)"
+                    />
+                  } @else {
+                    <div class="absolute inset-0 flex items-center justify-center">
+                      <svg viewBox="0 0 24 24" class="h-6 w-6 text-primary" fill="currentColor" aria-hidden="true">
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
+                    </div>
+                  }
+                </div>
+                <span class="flex-1 font-medium text-ink">{{ tText(chapter.title) || t('detail.chapter-fallback-title') }}</span>
+                <span class="text-sm font-semibold text-primary">▶</span>
+              </a>
             </li>
           }
         </ol>
-        <p class="mt-4 text-sm text-muted">{{ t('detail.video-coming-soon') }}</p>
+        @if (course()!.chapters.length > 0) {
+          <div class="mt-6">
+            <a
+              [routerLink]="['/learn', course()!.id, course()!.chapters[0].id]"
+              class="inline-flex items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-dark"
+            >
+              {{ t('detail.start-learning') }}
+            </a>
+          </div>
+        }
       }
     </section>
   `,
@@ -261,11 +297,18 @@ export class CourseDetailPage {
   readonly redeemError = signal('');
 
   readonly paidSent = signal(false);
+  readonly paymentMethods = signal<PaymentMethodOption[]>([]);
   readonly paneMethod = signal('');
+  readonly paneReference = signal('');
   readonly paneAmount = signal('');
   readonly paneReceipt = signal<File | null>(null);
   readonly paneSubmitting = signal(false);
   readonly paneError = signal('');
+
+  readonly referenceRequired = computed(() => {
+    const option = this.paymentMethods().find((m) => m.value === this.paneMethod());
+    return option?.referenceRequired ?? false;
+  });
 
   readonly skeletons = [1, 2, 3, 4];
 
@@ -303,6 +346,7 @@ export class CourseDetailPage {
         } else if (err?.status === 403) {
           this.locked.set(true);
           this.primePaidPane();
+          this.loadPaymentMethods();
         } else {
           this.error.set(true);
         }
@@ -326,12 +370,23 @@ export class CourseDetailPage {
     });
   }
 
+  loadPaymentMethods(): void {
+    this.paymentsService.methods().subscribe({
+      next: (list) => this.paymentMethods.set(list),
+      error: () => this.paymentMethods.set([]),
+    });
+  }
+
   onRedeemCodeInput(event: Event): void {
     this.redeemCode.set((event.target as HTMLInputElement).value);
   }
 
-  onPaneMethodInput(event: Event): void {
-    this.paneMethod.set((event.target as HTMLInputElement).value);
+  onPaneMethodChange(event: Event): void {
+    this.paneMethod.set((event.target as HTMLSelectElement).value);
+  }
+
+  onPaneReferenceInput(event: Event): void {
+    this.paneReference.set((event.target as HTMLInputElement).value);
   }
 
   onPaneAmountInput(event: Event): void {
@@ -345,6 +400,7 @@ export class CourseDetailPage {
   submitProof(): void {
     const amount = this.paneAmount().trim();
     const method = this.paneMethod().trim();
+    const reference = this.paneReference().trim();
     const receipt = this.paneReceipt();
     this.paneError.set('');
     if (!amount) {
@@ -355,13 +411,17 @@ export class CourseDetailPage {
       this.paneError.set(this.t('payments.pane-required-method'));
       return;
     }
+    if (this.referenceRequired() && !reference) {
+      this.paneError.set(this.t('payments.pane-required-reference'));
+      return;
+    }
     if (receipt === null) {
       this.paneError.set(this.t('payments.pane-required-file'));
       return;
     }
 
     this.paneSubmitting.set(true);
-    this.paymentsService.submit(this.courseId(), amount, method, receipt).subscribe({
+    this.paymentsService.submit(this.courseId(), amount, method, reference, receipt).subscribe({
       next: () => {
         this.paneSubmitting.set(false);
         this.paidSent.set(true);

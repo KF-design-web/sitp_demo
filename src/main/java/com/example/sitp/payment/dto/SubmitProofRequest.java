@@ -25,9 +25,12 @@ public class SubmitProofRequest {
     @DecimalMin(value = "0.01", message = "Amount must be greater than zero.")
     private BigDecimal amount;
 
-    @Schema(description = "How the payment moved (e.g. \"MTN Mobile Money\", \"Orange Money\", \"bank transfer\").")
+    @Schema(description = "How the payment moved: one of the fixed list from GET /api/payment-methods.")
     @NotBlank(message = "Payment method is required.")
     private String paymentMethod;
+
+    @Schema(description = "The transaction reference; required for every method except cash at the office.")
+    private String transactionReference;
 
     @Schema(description = "The receipt file (a screenshot or scan of the proof of payment).")
     @NotNull(message = "The receipt file is required.")

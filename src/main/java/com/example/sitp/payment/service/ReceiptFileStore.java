@@ -6,8 +6,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.ResponseBytes;
@@ -63,7 +65,8 @@ public class ReceiptFileStore {
             } catch (IOException e) {
                 throw new IllegalStateException("The receipt could not be read.", e);
             } catch (S3Exception | SdkClientException e) {
-                throw new IllegalStateException("The receipt could not be stored in object storage.", e);
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Receipt storage is unavailable.");
             }
             return key;
         }
@@ -95,13 +98,14 @@ public class ReceiptFileStore {
                                 ? contentTypeFromName(key)
                                 : contentType);
             } catch (NoSuchKeyException e) {
-                throw new IllegalStateException("The receipt file is gone from storage: " + reference);
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The receipt file is missing.");
             } catch (S3Exception | SdkClientException e) {
-                throw new IllegalStateException("The receipt file could not be read from storage.", e);
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Receipt storage is unavailable.");
             }
         }
 
-        throw new IllegalStateException("The receipt file is gone from storage: " + reference);
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The receipt file is missing.");
     }
 
     private static String normalize(String reference) {

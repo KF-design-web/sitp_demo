@@ -790,9 +790,9 @@ export class TrainerCoursePage {
         this.toast.success(this.t('toast.episodeSaved'));
         this.loadAll();
       },
-      error: () => {
+      error: (err) => {
         this.savingEpisode.set(false);
-        this.errorMessage.set(this.t('error.fallback'));
+        this.errorMessage.set(this.lang.tApiError(err?.error?.message));
       },
     });
   }

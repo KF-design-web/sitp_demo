@@ -5,10 +5,7 @@ import { RegisterPage } from './pages/register/register';
 import { WelcomePage } from './pages/welcome/welcome';
 import { ForgotPasswordPage } from './pages/forgot-password/forgot-password';
 import { VerifyEmailPage } from './pages/verify-email/verify-email';
-import { CreateCodesPage } from './pages/create-codes/create-codes';
-import { CodesListPage } from './pages/codes-list/codes-list';
 import { DashboardPage } from './pages/dashboard/dashboard';
-import { PaymentsQueuePage } from './pages/payments-queue/payments-queue';
 import { authGuard, rolesGuard } from './core/auth.guard';
 
 const ADMIN_ROLES = ['BOSS', 'ADMIN_ASSISTANT'];
@@ -17,6 +14,8 @@ const landingPage = () =>
   import('./pages/landing/landing').then((m) => m.LandingPage);
 const courseDetailPage = () =>
   import('./pages/course-detail/course-detail').then((m) => m.CourseDetailPage);
+const learnPage = () =>
+  import('./pages/learn/learn').then((m) => m.LearnPage);
 const placeholderPage = () =>
   import('./pages/placeholder/placeholder').then((m) => m.PlaceholderPage);
 const adminOverviewPage = () =>
@@ -89,17 +88,9 @@ export const routes: Routes = [
   { path: 'dashboard', redirectTo: 'my-learning', pathMatch: 'full' },
   {
     path: 'learn/:courseId/:chapterId',
-    loadComponent: placeholderPage,
+    loadComponent: learnPage,
     canActivate: [authGuard],
     title: 'SITP — Learning',
-    data: {
-      titleKey: 'learn.title',
-      textKey: 'learn.text',
-      paramName: 'courseId',
-      paramLabelKey: 'learn.courseLabel',
-      ctaKey: 'learn.cta',
-      ctaLink: '/my-learning',
-    },
   },
   {
     path: 'certificates',
@@ -295,19 +286,22 @@ export const routes: Routes = [
   },
   {
     path: 'admin/payments',
-    component: PaymentsQueuePage,
+    loadComponent: () =>
+      import('./pages/payments-queue/payments-queue').then((m) => m.PaymentsQueuePage),
     canActivate: [rolesGuard(...ADMIN_ROLES)],
     title: 'SITP — Payments queue',
   },
   {
     path: 'admin/codes',
-    component: CodesListPage,
+    loadComponent: () =>
+      import('./pages/codes-list/codes-list').then((m) => m.CodesListPage),
     canActivate: [rolesGuard(...ADMIN_ROLES)],
     title: 'SITP — Access codes',
   },
   {
     path: 'admin/codes/create',
-    component: CreateCodesPage,
+    loadComponent: () =>
+      import('./pages/create-codes/create-codes').then((m) => m.CreateCodesPage),
     canActivate: [rolesGuard(...ADMIN_ROLES)],
     title: 'SITP — Create codes',
   },

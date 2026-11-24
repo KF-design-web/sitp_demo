@@ -14,6 +14,8 @@ import com.example.sitp.course.exception.CourseDeletionBlockedException;
 import com.example.sitp.course.exception.ChapterNotFoundException;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.exception.CourseOwnershipException;
+import com.example.sitp.course.exception.InvalidVideoLinkException;
+import com.example.sitp.course.exception.NoteNotFoundException;
 import com.example.sitp.media.exception.InvalidPictureException;
 import com.example.sitp.media.exception.InvalidVideoException;
 import com.example.sitp.verification.exception.NoPendingVerificationException;
@@ -99,6 +101,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(),
                         "Episode not found."));
+    }
+
+    @ExceptionHandler(NoteNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoteNotFound(NoteNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(), "Note not found."));
+    }
+
+    @ExceptionHandler(InvalidVideoLinkException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidVideoLink(InvalidVideoLinkException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(),
+                        "Paste a full video link starting with http:// or https:// (YouTube, Vimeo or a direct video)."));
     }
 
     @ExceptionHandler(CodeNotFoundException.class)

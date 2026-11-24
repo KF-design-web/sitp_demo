@@ -17,6 +17,7 @@ import com.example.sitp.payment.exception.ProofNotFoundException;
 import com.example.sitp.payment.exception.ProofNotPurchasableException;
 import com.example.sitp.payment.exception.ProofSubmitForbiddenException;
 import com.example.sitp.payment.model.PaymentProof;
+import com.example.sitp.payment.model.PaymentMethod;
 import com.example.sitp.payment.model.PaymentProofStatus;
 import com.example.sitp.payment.repository.PaymentProofRepository;
 import com.example.sitp.user.model.AccountType;
@@ -68,6 +69,19 @@ public class PaymentProofService {
             throw new ProofSubmitForbiddenException();
         }
 
+        PaymentMethod method = PaymentMethod.fromLabel(request.getPaymentMethod());
+        if (method == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unknown payment method. Pick one from the payment-method list.");
+        }
+
+        String reference = request.getTransactionReference() == null
+                ? "" : request.getTransactionReference().trim();
+        if (method.isReferenceRequired() && reference.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A transaction reference is required for this payment method.");
+        }
+
         var course = courseRepository.findById(request.getCourseId())
                 .orElseThrow(CourseNotFoundException::new);
 
@@ -96,7 +110,8 @@ public class PaymentProofService {
                 .course(course)
                 .fileUrl(fileUrl)
                 .amount(request.getAmount())
-                .paymentMethod(request.getPaymentMethod().trim())
+                .paymentMethod(method.getLabel())
+                .transactionReference(reference.isEmpty() ? null : reference)
                 .status(PaymentProofStatus.PENDING)
                 .build();
 
@@ -106,6 +121,13 @@ public class PaymentProofService {
     @Transactional(readOnly = true)
     public List<PaymentProofResponse> pendingQueue() {
         return proofRepository.findByStatus(PaymentProofStatus.PENDING).stream()
+                .map(PaymentProofResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentProofResponse> history() {
+        return proofRepository.findAllByOrderByCreatedAtDesc().stream()
                 .map(PaymentProofResponse::fromEntity)
                 .toList();
     }

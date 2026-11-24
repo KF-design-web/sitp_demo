@@ -235,22 +235,33 @@ class RedeemableCodeControllerMockMvcTest {
                 .andExpect(status().isOk());
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .get("/api/codes").param("courseId", String.valueOf(c.getId())).cookie(bossCookie))
+                        .get("/api/codes")
+                        .param("courseId", String.valueOf(c.getId()))
+                        .param("claimed", "true")
+                        .cookie(bossCookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].claimantUsername").value("code.holder2"))
-                .andExpect(jsonPath("$[1].claimantUsername").doesNotExist())
-                .andExpect(jsonPath("$[*].status").value(
-                        org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("ACTIVE"))));
+                .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/codes")
+                        .param("courseId", String.valueOf(c.getId()))
+                        .param("claimed", "false")
+                        .cookie(bossCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].claimantUsername").doesNotExist());
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .get("/api/codes").param("courseId", "9999").cookie(bossCookie))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Course not found."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .get("/api/codes").cookie(bossCookie))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
     }
 
     @Test

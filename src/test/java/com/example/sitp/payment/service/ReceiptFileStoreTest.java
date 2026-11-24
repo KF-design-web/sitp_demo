@@ -4,7 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.core.ResponseBytes;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -17,6 +19,7 @@ import java.nio.file.Path;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -70,6 +73,19 @@ class ReceiptFileStoreTest {
         ReceiptFileStore.StoredReceipt opened = store.open(reference);
         assertThat(opened.contentType()).isEqualTo("application/pdf");
         assertThat(opened.resource().getInputStream().readAllBytes()).isEqualTo(stored);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void s3SaveFailure_answers502_withAReadableMessage() {
+        S3Client client = mock(S3Client.class);
+        when(client.putObject(any(Consumer.class), any(RequestBody.class)))
+                .thenThrow(SdkClientException.create("storage down"));
+        ReceiptFileStore store = new ReceiptFileStore(tempDir, client, "sitp-dev");
+
+        assertThatThrownBy(() -> store.save(receipt()))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Receipt storage is unavailable.");
     }
 
     @Test

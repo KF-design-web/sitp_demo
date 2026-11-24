@@ -60,6 +60,13 @@ public class PaymentProofController {
         return paymentProofService.pendingQueue();
     }
 
+    @Operation(summary = "Every proof, pending or decided (Admin_Assistant and Boss).")
+    @GetMapping("/history")
+    public List<PaymentProofResponse> history() {
+        requireQueueViewer();
+        return paymentProofService.history();
+    }
+
     @Operation(summary = "The trainer's own payments (Trainer role only; scoped to their courses).")
     @GetMapping("/trainer")
     public List<PaymentProofResponse> trainerPayments() {

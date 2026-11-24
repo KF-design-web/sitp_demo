@@ -44,6 +44,8 @@ public class RedeemableCode {
 
     private LocalDateTime redeemedAt;
 
+    private LocalDateTime revokedAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

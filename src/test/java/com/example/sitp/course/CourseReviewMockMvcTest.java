@@ -5,9 +5,12 @@ import com.example.sitp.access.repository.SessionRepository;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
+import com.example.sitp.course.model.CourseReviewLog;
 import com.example.sitp.course.model.CourseStatus;
 import com.example.sitp.course.repository.ChapterRepository;
 import com.example.sitp.course.repository.CourseRepository;
+import com.example.sitp.course.repository.CourseReviewLogRepository;
+import com.example.sitp.course.service.CourseService;
 import com.example.sitp.payment.model.PaymentProof;
 import com.example.sitp.payment.model.PaymentProofStatus;
 import com.example.sitp.payment.repository.PaymentProofRepository;
@@ -26,8 +29,14 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -50,6 +59,12 @@ class CourseReviewMockMvcTest {
     private CourseRepository courseRepository;
 
     @Autowired
+    private CourseService courseService;
+
+    @Autowired
+    private CourseReviewLogRepository reviewLogRepository;
+
+    @Autowired
     private ChapterRepository chapterRepository;
 
     @Autowired
@@ -68,6 +83,7 @@ class CourseReviewMockMvcTest {
     private PasswordEncoder passwordEncoder;
 
     private void cleanTables() {
+        reviewLogRepository.deleteAll();
         paymentProofRepository.deleteAll();
         redeemableCodeRepository.deleteAll();
         sessionRepository.deleteAll();
@@ -158,12 +174,119 @@ class CourseReviewMockMvcTest {
 
         mockMvc.perform(post("/api/admin/courses/" + pending.getId() + "/approve").cookie(boss))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("APPROVED"));
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.reviewedAt").isNotEmpty());
 
         mockMvc.perform(get("/api/courses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(pending.getId()));
+    }
+
+    @Test
+    void history_keepsDecidedCourses_forBothReviewers_200() throws Exception {
+        cleanTables();
+        User trainerUser = seedUser("trainer", Role.TRAINER);
+        seedUser("boss", Role.BOSS);
+        seedUser("assistant", Role.ADMIN_ASSISTANT);
+        seedCourse(trainerUser, "Pending Course", CourseStatus.PENDING, Audience.OUTSIDER);
+        seedCourse(trainerUser, "Approved Course", CourseStatus.APPROVED, Audience.OUTSIDER);
+        seedCourse(trainerUser, "Rejected Course", CourseStatus.REJECTED, Audience.OUTSIDER);
+
+        jakarta.servlet.http.Cookie boss = loginAndGrabCookie("boss@mail.com");
+        jakarta.servlet.http.Cookie assistant = loginAndGrabCookie("assistant@mail.com");
+
+        mockMvc.perform(get("/api/admin/courses/history").cookie(boss))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[*].status", containsInAnyOrder("PENDING", "APPROVED", "REJECTED")));
+
+        mockMvc.perform(get("/api/admin/courses/history").cookie(assistant))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)));
+    }
+
+    @Test
+    void eachDecision_isLogged_withReviewer_time_andReason() throws Exception {
+        cleanTables();
+        User trainerUser = seedUser("trainer", Role.TRAINER);
+        User bossUser = seedUser("boss", Role.BOSS);
+        bossUser.setFirstName("Boss");
+        bossUser.setLastName("Reviewer");
+        bossUser = userRepository.save(bossUser);
+        User assistantUser = seedUser("assistant", Role.ADMIN_ASSISTANT);
+        assistantUser.setFirstName("Awa");
+        assistantUser.setLastName("Assistant");
+        assistantUser = userRepository.save(assistantUser);
+        Course kept = seedCourse(trainerUser, "Kept Course", CourseStatus.PENDING, Audience.OUTSIDER);
+        Course sentBack = seedCourse(trainerUser, "Sent Back", CourseStatus.PENDING, Audience.OUTSIDER);
+
+        jakarta.servlet.http.Cookie boss = loginAndGrabCookie("boss@mail.com");
+        jakarta.servlet.http.Cookie assistant = loginAndGrabCookie("assistant@mail.com");
+
+        mockMvc.perform(post("/api/admin/courses/" + kept.getId() + "/approve").cookie(boss))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/admin/courses/" + sentBack.getId() + "/reject")
+                        .cookie(assistant)
+                        .contentType(FORM)
+                        .param("reason", "Add an episode."))
+                .andExpect(status().isOk());
+
+        List<CourseReviewLog> approval = reviewLogRepository.findByCourseIdOrderByIdDesc(kept.getId());
+        assertEquals(1, approval.size());
+        assertEquals(CourseStatus.APPROVED, approval.get(0).getDecision());
+        assertEquals(bossUser.getId(), approval.get(0).getReviewer().getId());
+        assertNull(approval.get(0).getNote());
+        assertNotNull(approval.get(0).getDecidedAt());
+
+        mockMvc.perform(get("/api/admin/courses/history").cookie(boss))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + kept.getId() + ")].reviewedBy",
+                        hasItem("Boss Reviewer")))
+                .andExpect(jsonPath("$[?(@.id == " + sentBack.getId() + ")].reviewedBy",
+                        hasItem("Awa Assistant")));
+
+        List<CourseReviewLog> rejection = reviewLogRepository.findByCourseIdOrderByIdDesc(sentBack.getId());
+        assertEquals(1, rejection.size());
+        assertEquals(CourseStatus.REJECTED, rejection.get(0).getDecision());
+        assertEquals(assistantUser.getId(), rejection.get(0).getReviewer().getId());
+        assertEquals("Add an episode.", rejection.get(0).getNote());
+        assertEquals(courseRepository.findById(sentBack.getId()).orElseThrow().getReviewedAt(),
+                rejection.get(0).getDecidedAt());
+
+        jakarta.servlet.http.Cookie trainer = loginAndGrabCookie("trainer@mail.com");
+        mockMvc.perform(post("/api/courses/" + sentBack.getId() + "/submit").cookie(trainer))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/admin/courses/" + sentBack.getId() + "/approve").cookie(boss))
+                .andExpect(status().isOk());
+
+        List<CourseReviewLog> secondLook = reviewLogRepository.findByCourseIdOrderByIdDesc(sentBack.getId());
+        assertEquals(2, secondLook.size());
+        assertEquals(CourseStatus.APPROVED, secondLook.get(0).getDecision());
+        assertEquals(CourseStatus.REJECTED, secondLook.get(1).getDecision());
+
+        mockMvc.perform(get("/api/admin/courses/history").cookie(boss))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + sentBack.getId() + ")].reviewedBy",
+                        hasItem("Boss Reviewer")));
+    }
+
+    @Test
+    void legacyDecisionsWithoutTimestamp_getStampedOnce_andPendingStaysUndated() {
+        cleanTables();
+        User trainerUser = seedUser("trainer", Role.TRAINER);
+        Course approved = seedCourse(trainerUser, "Legacy Approved", CourseStatus.APPROVED, Audience.OUTSIDER);
+        Course rejected = seedCourse(trainerUser, "Legacy Rejected", CourseStatus.REJECTED, Audience.OUTSIDER);
+        Course pending = seedCourse(trainerUser, "Still Pending", CourseStatus.PENDING, Audience.OUTSIDER);
+
+        assertEquals(2, courseService.backfillLegacyReviewedAt());
+        assertEquals(0, courseService.backfillLegacyReviewedAt());
+
+        assertEquals(CourseService.LEGACY_REVIEW_STAMP,
+                courseRepository.findById(approved.getId()).orElseThrow().getReviewedAt());
+        assertEquals(CourseService.LEGACY_REVIEW_STAMP,
+                courseRepository.findById(rejected.getId()).orElseThrow().getReviewedAt());
+        assertNull(courseRepository.findById(pending.getId()).orElseThrow().getReviewedAt());
     }
 
     @Test

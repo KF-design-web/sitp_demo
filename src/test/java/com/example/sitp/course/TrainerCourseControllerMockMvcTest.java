@@ -278,6 +278,72 @@ class TrainerCourseControllerMockMvcTest {
     }
 
     @Test
+    void addEpisode_garbageVideoLink_earnsTheHonest400() throws Exception {
+        cleanTables();
+        User owner = seedUser("trainer.one", Role.TRAINER);
+        Course course = courseFor(owner, "Git Deep Dive");
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("trainer.one@mail.com");
+
+        mockMvc.perform(post("/api/courses/" + course.getId() + "/chapters")
+                        .contentType(FORM)
+                        .param("title", "Broken link")
+                        .param("videoUrl", "not a link")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("Paste a full video link")));
+    }
+
+    @Test
+    void addEpisode_iframeHtml_earnsTheHonest400() throws Exception {
+        cleanTables();
+        User owner = seedUser("trainer.one", Role.TRAINER);
+        Course course = courseFor(owner, "Git Deep Dive");
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("trainer.one@mail.com");
+
+        mockMvc.perform(post("/api/courses/" + course.getId() + "/chapters")
+                        .contentType(FORM)
+                        .param("title", "Injection door")
+                        .param("videoUrl", "<iframe src=\"https://www.youtube.com/embed/x\"></iframe>")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("Paste a full video link")));
+    }
+
+    @Test
+    void addEpisode_youtubeLink_201_andStoredAsPasted() throws Exception {
+        cleanTables();
+        User owner = seedUser("trainer.one", Role.TRAINER);
+        Course course = courseFor(owner, "Git Deep Dive");
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("trainer.one@mail.com");
+
+        mockMvc.perform(post("/api/courses/" + course.getId() + "/chapters")
+                        .contentType(FORM)
+                        .param("title", "Watch this")
+                        .param("videoUrl", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+                        .cookie(cookie))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.videoUrl").value("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+    }
+
+    @Test
+    void updateEpisode_garbageVideoLink_earnsTheHonest400() throws Exception {
+        cleanTables();
+        User owner = seedUser("trainer.one", Role.TRAINER);
+        Course course = courseFor(owner, "Git Deep Dive");
+        Chapter episode = chapterFor(course, "First steps", 1);
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie("trainer.one@mail.com");
+
+        mockMvc.perform(put("/api/chapters/" + episode.getId())
+                        .contentType(FORM)
+                        .param("title", "First steps")
+                        .param("videoUrl", "ftp://example.com/video.mp4")
+                        .cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("Paste a full video link")));
+    }
+
+
+    @Test
     void addEpisode_anotherTrainersCourse_earnsTheNamed403() throws Exception {
         cleanTables();
         User owner = seedUser("trainer.one", Role.TRAINER);

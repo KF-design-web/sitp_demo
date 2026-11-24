@@ -3,6 +3,9 @@ package com.example.sitp.course;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Course;
 import com.example.sitp.course.repository.CourseRepository;
+import com.example.sitp.access.model.RedeemableCode;
+import com.example.sitp.access.model.RedeemableCodeStatus;
+import com.example.sitp.user.model.AccountType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -156,5 +160,48 @@ class CourseControllerTest {
         mockMvc.perform(get("/api/courses"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("[]"));
+    }
+
+    @Test
+    void myCourses_listsEachCourseOnce_andOneValidInternCodeOpensEveryInternCourse() throws Exception {
+        cleanTables();
+
+        Course hr = courseRepository.save(course("HR Essentials", Audience.INTERN));
+        Course docs = courseRepository.save(course("Freight Documentation", Audience.INTERN));
+        courseRepository.save(course("Git Foundations", Audience.OUTSIDER));
+
+        registerAna();
+        var ana = userRepository.findByUsername("ana").orElseThrow();
+        ana.setAccountType(AccountType.INTERN);
+        userRepository.save(ana);
+
+        redeemableCodeRepository.save(RedeemableCode.builder()
+                .code("HRE-OLD00000")
+                .course(hr)
+                .claimant(ana)
+                .status(RedeemableCodeStatus.ACTIVE)
+                .redeemedAt(java.time.LocalDateTime.now().minusDays(40))
+                .validityDays(30)
+                .build());
+        redeemableCodeRepository.save(RedeemableCode.builder()
+                .code("HRE-NEW00000")
+                .course(hr)
+                .claimant(ana)
+                .status(RedeemableCodeStatus.ACTIVE)
+                .redeemedAt(java.time.LocalDateTime.now())
+                .validityDays(30)
+                .build());
+
+        jakarta.servlet.http.Cookie cookie = loginAndGrabCookie();
+
+        mockMvc.perform(get("/api/courses/mine").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].courseTitle").value("HR Essentials"))
+                .andExpect(jsonPath("$[1].courseTitle").value("Freight Documentation"))
+                .andExpect(jsonPath("$[0].accessValid").value(true))
+                .andExpect(jsonPath("$[1].accessValid").value(true))
+                .andExpect(jsonPath("$[0].accessUntil").value(matchesPattern("(29|30) days left")))
+                .andExpect(jsonPath("$[1].accessUntil").value(matchesPattern("(29|30) days left")));
     }
 }

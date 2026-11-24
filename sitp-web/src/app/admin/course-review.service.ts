@@ -11,6 +11,10 @@ export class CourseReviewService {
     return this.http.get<ReviewCourse[]>(`${API_URL}/admin/courses/review`);
   }
 
+  history() {
+    return this.http.get<ReviewCourse[]>(`${API_URL}/admin/courses/history`);
+  }
+
   approve(courseId: number) {
     return this.http.post<ReviewCourse>(`${API_URL}/admin/courses/${courseId}/approve`, null);
   }

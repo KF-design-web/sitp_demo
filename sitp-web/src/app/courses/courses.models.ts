@@ -23,6 +23,8 @@ export function courseThumbnailUrl(courseId: number, title: string): string {
 export interface ChapterSummary {
   id: number;
   title: string;
+  description?: string | null;
+  labels?: string | null;
   position: number;
   thumbnailUrl: string | null;
   videoUrl: string | null;
