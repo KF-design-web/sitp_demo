@@ -20,11 +20,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-
-
-
-
-
 @Entity
 @Table(name = "course_review_logs")
 @Getter

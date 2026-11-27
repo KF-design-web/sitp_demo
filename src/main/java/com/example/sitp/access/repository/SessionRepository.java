@@ -17,4 +17,8 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Session s SET s.active = false WHERE s.user.id = :userId AND s.active = true")
     void invalidateByUserId(@Param("userId") Long userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Session s WHERE s.user.id = :userId")
+    void deleteByUserId(@Param("userId") Long userId);
 }

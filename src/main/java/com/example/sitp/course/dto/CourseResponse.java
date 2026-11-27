@@ -50,6 +50,18 @@ public class CourseResponse {
     @Schema(description = "The reviewer's reason when the course was rejected - shown to its trainer.")
     private final String reviewNote;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The category this course sits in, when the Boss assigned one.")
+    private final CategoryRef category;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The trainer's number, so a catalog card can open their public profile.")
+    private final Long trainerId;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The trainer's display name, shown beside the profile link.")
+    private final String trainerName;
+
     public static CourseResponse fromEntity(Course course, boolean priceVisible) {
         return CourseResponse.builder()
                 .id(course.getId())
@@ -62,6 +74,11 @@ public class CourseResponse {
                 .priceVisible(priceVisible)
                 .status(course.effectiveStatus())
                 .reviewNote(course.getReviewNote())
+                .category(CategoryRef.from(course.getCategory()))
+                .trainerId(course.getTrainer() == null ? null : course.getTrainer().getId())
+                .trainerName(course.getTrainer() == null
+                        ? null
+                        : (course.getTrainer().getFirstName() + " " + course.getTrainer().getLastName()).trim())
                 .build();
     }
 }

@@ -14,6 +14,8 @@ public interface ChapterNoteRepository extends JpaRepository<ChapterNote, Long> 
 
     void deleteByChapterId(Long chapterId);
 
+    long countByUserId(Long userId);
+
     @Modifying
     @Query("delete from ChapterNote n where n.chapter.course.id = :courseId")
     void deleteByCourseId(@Param("courseId") Long courseId);

@@ -2,6 +2,9 @@ package com.example.sitp.auth.service;
 
 import com.example.sitp.access.model.Session;
 import com.example.sitp.access.repository.SessionRepository;
+import com.example.sitp.activity.model.ActivityAction;
+import com.example.sitp.activity.model.ActivityTargetType;
+import com.example.sitp.activity.service.ActivityLogger;
 import com.example.sitp.auth.captcha.RecaptchaService;
 import com.example.sitp.auth.exception.AccountDisabledException;
 import com.example.sitp.auth.exception.EmailAlreadyExistsException;
@@ -43,17 +46,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final RecaptchaService recaptchaService;
     private final VerificationService verificationService;
+    private final ActivityLogger activityLogger;
 
     public AuthService(UserRepository userRepository,
                        SessionRepository sessionRepository,
                        PasswordEncoder passwordEncoder,
                        RecaptchaService recaptchaService,
-                       VerificationService verificationService) {
+                       VerificationService verificationService,
+                       ActivityLogger activityLogger) {
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
         this.passwordEncoder = passwordEncoder;
         this.recaptchaService = recaptchaService;
         this.verificationService = verificationService;
+        this.activityLogger = activityLogger;
     }
 
     public record Registration(UserResponse user, boolean verificationMailSent) {
@@ -102,6 +108,9 @@ public class AuthService {
         try {
             User saved = userRepository.save(user);
             boolean mailSent = verificationService.issueEmailVerification(saved);
+            activityLogger.recordAs(saved.getId(), ActivityAction.USER_REGISTERED,
+                    ActivityTargetType.USER, saved.getId(), saved.getUsername(),
+                    saved.getRole().name() + " · " + saved.getAccountType().name());
             return new Registration(UserResponse.fromEntity(saved), mailSent);
         } catch (DataIntegrityViolationException e) {
             throw new EmailAlreadyExistsException();
@@ -123,7 +132,10 @@ public class AuthService {
             throw new AccountDisabledException();
         }
 
-        return openSession(user);
+        AuthResponse response = openSession(user);
+        activityLogger.recordAs(user.getId(), ActivityAction.LOGIN,
+                ActivityTargetType.SESSION, null, user.getUsername(), "Signed in");
+        return response;
     }
 
     @Transactional
@@ -146,6 +158,7 @@ public class AuthService {
                 .build();
     }
 
+    @Transactional
     public void logout(String token) {
 
         if (token == null) {
@@ -155,6 +168,9 @@ public class AuthService {
                 .ifPresent(session -> {
                     session.setActive(false);
                     sessionRepository.save(session);
+                    activityLogger.recordAs(session.getUser().getId(), ActivityAction.LOGOUT,
+                            ActivityTargetType.SESSION, null, session.getUser().getUsername(),
+                            "Signed out");
                 });
     }
 

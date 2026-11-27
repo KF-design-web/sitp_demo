@@ -31,8 +31,9 @@ let nextId = 0;
         class="w-full rounded-xl border bg-surface px-3 py-3 text-base text-ink
                focus:outline-none focus:ring-2 focus:ring-primary
                disabled:cursor-not-allowed disabled:opacity-50"
-        [class.border-error]="blurred() && !!error()"
-        [attr.aria-invalid]="blurred() && !!error() ? true : null"
+        [class.border-error]="!!error()"
+        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-describedby]="error() ? id + '-error' : null"
       >
         @if (placeholder()) {
           <option value="" disabled [selected]="value === ''">{{ placeholder() }}</option>
@@ -41,8 +42,8 @@ let nextId = 0;
           <option [value]="opt.value" [selected]="value === opt.value">{{ opt.label }}</option>
         }
       </select>
-      @if (blurred() && !!error()) {
-        <p class="text-sm text-error">{{ error() }}</p>
+      @if (error()) {
+        <p [id]="id + '-error'" class="text-sm text-error">{{ error() }}</p>
       }
     </div>
   `,
@@ -55,7 +56,6 @@ export class SelectField implements ControlValueAccessor {
 
   readonly id = `sf-${nextId++}`;
   readonly disabled = signal(false);
-  readonly blurred = signal(false);
 
   value = '';
   private onChangeFn: (v: string) => void = () => {};
@@ -80,7 +80,6 @@ export class SelectField implements ControlValueAccessor {
   }
 
   onBlur(): void {
-    this.blurred.set(true);
     this.onTouchedFn();
   }
 }

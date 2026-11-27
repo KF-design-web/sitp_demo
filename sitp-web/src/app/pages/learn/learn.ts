@@ -18,6 +18,7 @@ import { LangService } from '../../core/lang.service';
 import { ToastService } from '../../core/toast.service';
 import { NotesService } from '../../notes/notes.service';
 import { ChapterNote } from '../../notes/notes.models';
+import { CrumbLabelService } from '../../core/crumb-label.service';
 import { Button } from '../../ui/button/button';
 import { ErrorSlip } from '../../ui/error-slip/error-slip';
 import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
@@ -163,85 +164,96 @@ declare global {
             </div>
 
             <aside class="rounded-2xl border border-line bg-surface p-4 shadow-card lg:sticky lg:top-4 lg:self-start">
-              <div class="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                class="flex w-full items-center justify-between gap-3 text-left"
+                [attr.aria-expanded]="notesOpen()"
+                (click)="toggleNotes()"
+              >
                 <h2 class="text-lg font-semibold text-ink">{{ t('learn.notes') }}</h2>
-                <span class="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold text-muted">{{ notes().length }}</span>
-              </div>
-              <p class="mt-1 text-xs text-muted">{{ t('learn.notes-hint') }}</p>
+                <span class="flex items-center gap-2">
+                  <span class="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold text-muted">{{ notes().length }}</span>
+                  <span class="text-xs text-muted transition-transform" [class.rotate-180]="notesOpen()">▾</span>
+                </span>
+              </button>
 
-              <textarea
-                rows="3"
-                maxlength="2000"
-                class="mt-3 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
-                [placeholder]="t('learn.note-placeholder')"
-                [value]="noteText()"
-                (input)="onNoteInput($event)"
-              ></textarea>
-              @if (noteError()) {
-                <div class="mt-2">
-                  <app-error-slip [message]="noteError()" />
-                </div>
-              }
-              @if (notesError()) {
-                <p class="mt-2 text-xs text-muted">{{ notesError() }}</p>
-              }
-              <div class="mt-2 flex items-center justify-between gap-3">
-                <span class="text-[11px] text-muted">{{ t('learn.note-timestamp-hint') }}</span>
-                <app-button
-                  type="button"
-                  [loading]="savingNote()"
-                  [loadingLabel]="t('learn.note-saving')"
-                  (click)="saveNote()"
-                >
-                  {{ t('learn.note-save') }}
-                </app-button>
-              </div>
+              @if (notesOpen()) {
+                <p class="mt-1 text-xs text-muted">{{ t('learn.notes-hint') }}</p>
 
-              <div class="mt-5 space-y-3">
-                @if (notes().length === 0) {
-                  <p class="text-sm text-muted">{{ t('learn.notes-empty') }}</p>
-                }
-                @for (note of notes(); track note.id) {
-                  <div class="rounded-xl border border-line bg-bg p-3">
-                    @if (editingId() === note.id) {
-                      <textarea
-                        rows="3"
-                        maxlength="2000"
-                        class="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
-                        [value]="editText()"
-                        (input)="onEditInput($event)"
-                      ></textarea>
-                      <div class="mt-2 flex gap-2">
-                        <app-button type="button" [loading]="savingNote()" (click)="saveEdit(note)">
-                          {{ t('learn.note-save') }}
-                        </app-button>
-                        <app-button type="button" variant="secondary" (click)="cancelEdit()">
-                          {{ t('learn.note-cancel') }}
-                        </app-button>
-                      </div>
-                    } @else {
-                      <div class="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          class="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary hover:underline"
-                          (click)="jumpTo(note.timestampSeconds)"
-                        >
-                          {{ timestamp(note.timestampSeconds) }}
-                        </button>
-                        <div class="flex gap-2 text-[11px] font-medium">
-                          <button type="button" class="text-muted hover:text-ink" (click)="startEdit(note)">
-                            {{ t('learn.note-edit') }}
-                          </button>
-                          <button type="button" class="text-muted hover:text-red-600" (click)="deleteNote(note)">
-                            {{ t('learn.note-delete') }}
-                          </button>
-                        </div>
-                      </div>
-                      <p class="mt-1 whitespace-pre-line text-sm text-ink">{{ note.body }}</p>
-                    }
+                <textarea
+                  rows="3"
+                  maxlength="2000"
+                  class="mt-3 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+                  [placeholder]="t('learn.note-placeholder')"
+                  [value]="noteText()"
+                  (input)="onNoteInput($event)"
+                ></textarea>
+                @if (noteError()) {
+                  <div class="mt-2">
+                    <app-error-slip [message]="noteError()" />
                   </div>
                 }
-              </div>
+                @if (notesError()) {
+                  <p class="mt-2 text-xs text-muted">{{ notesError() }}</p>
+                }
+                <div class="mt-2 flex items-center justify-between gap-3">
+                  <span class="text-[11px] text-muted">{{ t('learn.note-timestamp-hint') }}</span>
+                  <app-button
+                    type="button"
+                    [loading]="savingNote()"
+                    [loadingLabel]="t('learn.note-saving')"
+                    (click)="saveNote()"
+                  >
+                    {{ t('learn.note-save') }}
+                  </app-button>
+                </div>
+
+                <div class="mt-5 space-y-3">
+                  @if (notes().length === 0) {
+                    <p class="text-sm text-muted">{{ t('learn.notes-empty') }}</p>
+                  }
+                  @for (note of notes(); track note.id) {
+                    <div class="rounded-xl border border-line bg-bg p-3">
+                      @if (editingId() === note.id) {
+                        <textarea
+                          rows="3"
+                          maxlength="2000"
+                          class="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+                          [value]="editText()"
+                          (input)="onEditInput($event)"
+                        ></textarea>
+                        <div class="mt-2 flex gap-2">
+                          <app-button type="button" [loading]="savingNote()" (click)="saveEdit(note)">
+                            {{ t('learn.note-save') }}
+                          </app-button>
+                          <app-button type="button" variant="secondary" (click)="cancelEdit()">
+                            {{ t('learn.note-cancel') }}
+                          </app-button>
+                        </div>
+                      } @else {
+                        <div class="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            class="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary hover:underline"
+                            (click)="jumpTo(note.timestampSeconds)"
+                          >
+                            {{ timestamp(note.timestampSeconds) }}
+                          </button>
+                          <div class="flex gap-2 text-[11px] font-medium">
+                            <button type="button" class="text-muted hover:text-ink" (click)="startEdit(note)">
+                              {{ t('learn.note-edit') }}
+                            </button>
+                            <button type="button" class="text-muted hover:text-red-600" (click)="deleteNote(note)">
+                              {{ t('learn.note-delete') }}
+                            </button>
+                          </div>
+                        </div>
+                        <p class="mt-1 whitespace-pre-line text-sm text-ink">{{ note.body }}</p>
+                      }
+                    </div>
+                  }
+                </div>
+              }
             </aside>
           </div>
         } @else {
@@ -282,6 +294,7 @@ export class LearnPage implements OnInit, OnDestroy {
   private toast = inject(ToastService);
   private sanitizer = inject(DomSanitizer);
   private route = inject(ActivatedRoute);
+  private crumbLabels = inject(CrumbLabelService);
 
   readonly ytHost = viewChild<ElementRef<HTMLDivElement>>('ytHost');
   readonly videoEl = viewChild<ElementRef<HTMLVideoElement>>('videoEl');
@@ -310,6 +323,7 @@ export class LearnPage implements OnInit, OnDestroy {
   readonly currentTime = signal(0);
 
   readonly notes = signal<ChapterNote[]>([]);
+  readonly notesOpen = signal(false);
   readonly notesError = signal('');
   readonly noteText = signal('');
   readonly noteError = signal('');
@@ -366,6 +380,10 @@ export class LearnPage implements OnInit, OnDestroy {
   onTimeUpdate(event: Event): void {
     const video = event.target as HTMLVideoElement;
     this.currentTime.set(Number.isFinite(video.currentTime) ? video.currentTime : 0);
+  }
+
+  toggleNotes(): void {
+    this.notesOpen.update((open) => !open);
   }
 
   onNoteInput(event: Event): void {
@@ -496,6 +514,7 @@ export class LearnPage implements OnInit, OnDestroy {
           return;
         }
         this.course.set(course);
+        this.crumbLabels.set('/learn/' + courseId, course.title);
         this.loading.set(false);
         this.openChapter();
       },
@@ -521,6 +540,7 @@ export class LearnPage implements OnInit, OnDestroy {
     this.playerLoaded.set(false);
     this.currentTime.set(0);
     this.notes.set([]);
+    this.notesOpen.set(false);
     this.notesError.set('');
     this.noteText.set('');
     this.noteError.set('');
@@ -533,6 +553,7 @@ export class LearnPage implements OnInit, OnDestroy {
       return;
     }
     this.notFound.set(false);
+    this.crumbLabels.set('/learn/' + this.courseId() + '/' + chapter.id, chapter.title);
     this.loadNotes(chapter.id);
 
     if (this.embed().kind === 'youtube') {

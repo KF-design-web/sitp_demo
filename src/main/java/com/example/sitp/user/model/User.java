@@ -61,6 +61,9 @@ public class User {
 
     private String profilePictureUrl;
 
+    @Column(length = 1000)
+    private String bio;
+
     @Builder.Default
     private boolean enabled = false;
 

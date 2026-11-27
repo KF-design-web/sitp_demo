@@ -38,6 +38,7 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/media/pictures/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/media/videos/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/trainers/**", "/api/public/**").permitAll()
                 .anyRequest().authenticated())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex

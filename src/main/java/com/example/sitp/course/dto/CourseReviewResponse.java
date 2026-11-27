@@ -27,6 +27,7 @@ public class CourseReviewResponse {
     private final String reviewedBy;
     private final Long trainerId;
     private final String trainerName;
+    private final CategoryRef category;
 
     public static CourseReviewResponse fromEntity(Course course) {
         return fromEntity(course, null);
@@ -52,6 +53,7 @@ public class CourseReviewResponse {
                 .reviewedBy(reviewedBy)
                 .trainerId(trainer == null ? null : trainer.getId())
                 .trainerName(trainerName)
+                .category(CategoryRef.from(course.getCategory()))
                 .build();
     }
 }

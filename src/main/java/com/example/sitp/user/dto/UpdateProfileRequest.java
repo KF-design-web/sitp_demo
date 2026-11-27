@@ -23,7 +23,14 @@ public class UpdateProfileRequest {
 
     private String profilePictureUrl;
 
+    @Size(max = 1000, message = "Bio is at most 1000 characters.")
+    private String bio;
+
     public void setUsername(String username) {
         this.username = username == null ? null : username.trim().toLowerCase();
+    }
+
+    public void setBio(String bio) {
+        this.bio = bio == null || bio.isBlank() ? null : bio.trim();
     }
 }

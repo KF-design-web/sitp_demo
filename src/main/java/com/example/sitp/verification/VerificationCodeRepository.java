@@ -8,4 +8,6 @@ public interface VerificationCodeRepository extends JpaRepository<VerificationCo
 
     Optional<VerificationCode> findFirstByUsernameIgnoreCaseAndPurposeAndUsedFalseOrderByCreatedAtDesc(
             String username, VerificationPurpose purpose);
+
+    void deleteByUsernameIgnoreCase(String username);
 }

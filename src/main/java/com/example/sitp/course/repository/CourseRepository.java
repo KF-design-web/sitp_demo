@@ -21,6 +21,23 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     List<Course> findAllByOrderByIdDesc();
 
+    long countByStatus(CourseStatus status);
+
+    long countByTrainerId(Long trainerId);
+
+    long countByTrainerIdAndStatus(Long trainerId, CourseStatus status);
+
+    long countByCategoryIsNull();
+
+    long countByCategoryId(Long categoryId);
+
+    long countByCategoryIdAndStatus(Long categoryId, CourseStatus status);
+
+    List<Course> findByCategoryIdAndStatusOrderByIdAsc(Long categoryId, CourseStatus status);
+
+    @Query("select count(distinct c.trainer.id) from Course c where c.status = :status")
+    long countDistinctTrainersByStatus(@Param("status") CourseStatus status);
+
     @Modifying(clearAutomatically = true)
     @Query("update Course c set c.reviewedAt = :stamp "
             + "where c.reviewedAt is null and c.status in :statuses")

@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
 import { LoginPage } from './pages/login/login';
-import { CatalogPage } from './pages/catalog/catalog';
 import { RegisterPage } from './pages/register/register';
 import { WelcomePage } from './pages/welcome/welcome';
 import { ForgotPasswordPage } from './pages/forgot-password/forgot-password';
@@ -12,14 +11,20 @@ const ADMIN_ROLES = ['BOSS', 'ADMIN_ASSISTANT'];
 
 const landingPage = () =>
   import('./pages/landing/landing').then((m) => m.LandingPage);
+const catalogPage = () =>
+  import('./pages/catalog/catalog').then((m) => m.CatalogPage);
 const courseDetailPage = () =>
   import('./pages/course-detail/course-detail').then((m) => m.CourseDetailPage);
 const learnPage = () =>
   import('./pages/learn/learn').then((m) => m.LearnPage);
 const placeholderPage = () =>
   import('./pages/placeholder/placeholder').then((m) => m.PlaceholderPage);
-const adminOverviewPage = () =>
-  import('./pages/admin-overview/admin-overview').then((m) => m.AdminOverviewPage);
+const adminDashboardPage = () =>
+  import('./pages/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboardPage);
+const adminActivityPage = () =>
+  import('./pages/admin-activity/admin-activity').then((m) => m.AdminActivityPage);
+const adminUsersPage = () =>
+  import('./pages/admin-users/admin-users').then((m) => m.AdminUsersPage);
 const errorPage = () =>
   import('./pages/error-page/error-page').then((m) => m.ErrorPage);
 
@@ -41,30 +46,16 @@ export const routes: Routes = [
       ctaLink: '/register',
     },
   },
-  { path: 'courses', component: CatalogPage, title: 'SITP — Courses' },
+  { path: 'courses', loadComponent: catalogPage, title: 'SITP — Courses' },
   {
     path: 'categories',
-    loadComponent: placeholderPage,
+    loadComponent: () => import('./pages/categories/categories').then((m) => m.CategoriesPage),
     title: 'SITP — Categories',
-    data: {
-      titleKey: 'categories.title',
-      textKey: 'categories.text',
-      ctaKey: 'categories.cta',
-      ctaLink: '/courses',
-    },
   },
   {
     path: 'categories/:slug',
-    loadComponent: placeholderPage,
+    loadComponent: () => import('./pages/category/category').then((m) => m.CategoryPage),
     title: 'SITP — Category',
-    data: {
-      titleKey: 'category.title',
-      textKey: 'category.text',
-      paramName: 'slug',
-      paramLabelKey: 'category.label',
-      ctaKey: 'categories.cta',
-      ctaLink: '/courses',
-    },
   },
   {
     path: 'search',
@@ -259,21 +250,14 @@ export const routes: Routes = [
 
   {
     path: 'trainer/:id',
-    loadComponent: placeholderPage,
+    loadComponent: () =>
+      import('./pages/trainer-public/trainer-public').then((m) => m.TrainerPublicPage),
     title: 'SITP — Instructor',
-    data: {
-      titleKey: 'publicTrainer.title',
-      textKey: 'publicTrainer.text',
-      paramName: 'id',
-      paramLabelKey: 'publicTrainer.label',
-      ctaKey: 'publicTrainer.cta',
-      ctaLink: '/courses',
-    },
   },
 
   {
     path: 'admin',
-    loadComponent: adminOverviewPage,
+    loadComponent: adminDashboardPage,
     canActivate: [rolesGuard(...ADMIN_ROLES)],
     title: 'SITP — Admin',
   },
@@ -307,15 +291,22 @@ export const routes: Routes = [
   },
   {
     path: 'admin/users',
-    loadComponent: placeholderPage,
+    loadComponent: adminUsersPage,
     canActivate: [rolesGuard(...ADMIN_ROLES)],
     title: 'SITP — Users',
-    data: {
-      titleKey: 'adminUsers.title',
-      textKey: 'adminUsers.text',
-      ctaKey: 'adminUsers.cta',
-      ctaLink: '/admin',
-    },
+  },
+  {
+    path: 'admin/activity',
+    loadComponent: adminActivityPage,
+    canActivate: [rolesGuard('BOSS')],
+    title: 'SITP — Action history',
+  },
+  {
+    path: 'admin/categories',
+    loadComponent: () =>
+      import('./pages/admin-categories/admin-categories').then((m) => m.AdminCategoriesPage),
+    canActivate: [rolesGuard('BOSS')],
+    title: 'SITP — Categories',
   },
 
   { path: 'codes', redirectTo: 'admin/codes', pathMatch: 'full' },

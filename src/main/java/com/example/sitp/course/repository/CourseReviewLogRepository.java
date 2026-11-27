@@ -13,4 +13,6 @@ public interface CourseReviewLogRepository extends JpaRepository<CourseReviewLog
 
     void deleteByCourseId(Long courseId);
 
+    long countByReviewerId(Long reviewerId);
+
 }

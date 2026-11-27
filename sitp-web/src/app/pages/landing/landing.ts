@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Award, Compass, GraduationCap, Search } from 'lucide-angular';
 import { LangService } from '../../core/lang.service';
+import { CategoryService } from '../../categories/category.service';
+import { Category, PublicStats } from '../../courses/courses.models';
 
 @Component({
   selector: 'app-landing-page',
@@ -63,6 +65,23 @@ import { LangService } from '../../core/lang.service';
               {{ t('landing.teach') }}
             </a>
           </div>
+
+          @if (stats(); as s) {
+            <dl class="mt-8 flex flex-wrap gap-8">
+              @if (s.publishedCourses > 0) {
+                <div>
+                  <dd class="text-2xl font-bold text-ink">{{ s.publishedCourses }}</dd>
+                  <dt class="text-xs font-medium text-muted">{{ t('landing.statsCourses') }}</dt>
+                </div>
+              }
+              @if (s.instructors > 0) {
+                <div>
+                  <dd class="text-2xl font-bold text-ink">{{ s.instructors }}</dd>
+                  <dt class="text-xs font-medium text-muted">{{ t('landing.statsInstructors') }}</dt>
+                </div>
+              }
+            </dl>
+          }
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2" aria-hidden="true">
@@ -99,12 +118,13 @@ import { LangService } from '../../core/lang.service';
         </a>
       </div>
       <div class="mt-4 flex flex-wrap gap-2">
-        @for (category of categories; track category.slug) {
+        @for (category of categories(); track category.slug) {
           <a
             [routerLink]="['/categories', category.slug]"
             class="rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-primary hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary"
           >
-            {{ t(category.key) }}
+            {{ categoryLabel(category) }}
+            <span class="ml-1 text-xs text-muted">{{ category.courseCount }}</span>
           </a>
         }
       </div>
@@ -117,18 +137,29 @@ import { LangService } from '../../core/lang.service';
 export class LandingPage {
   private readonly router = inject(Router);
   private readonly lang = inject(LangService);
+  private readonly categoryService = inject(CategoryService);
+
+  protected readonly categories = signal<Category[]>([]);
+  protected readonly stats = signal<PublicStats | null>(null);
+
+  constructor() {
+    this.categoryService.list().subscribe({
+      next: (list) => this.categories.set(list),
+      error: () => this.categories.set([]),
+    });
+    this.categoryService.stats().subscribe({
+      next: (value) => this.stats.set(value),
+      error: () => this.stats.set(null),
+    });
+  }
 
   protected t(key: string): string {
     return this.lang.t(key);
   }
 
-  protected readonly categories = [
-    { slug: 'development', key: 'category.development' },
-    { slug: 'business', key: 'category.business' },
-    { slug: 'design', key: 'category.design' },
-    { slug: 'marketing', key: 'category.marketing' },
-    { slug: 'it', key: 'category.it' },
-  ];
+  protected categoryLabel(category: Category): string {
+    return this.lang.lang() === 'fr' && category.nameFr ? category.nameFr : category.name;
+  }
 
   protected onSearch(value: string): void {
     const query = value.trim();

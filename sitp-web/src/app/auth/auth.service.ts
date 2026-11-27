@@ -85,10 +85,13 @@ export class AuthService {
     return this.http.get<MyCourseResponse[]>(`${API_URL}/courses/mine`);
   }
 
-  updateProfile(body: { username: string; profilePictureUrl?: string }) {
+  updateProfile(body: { username: string; profilePictureUrl?: string; bio?: string }) {
     let params = new HttpParams().set('username', body.username);
     if (body.profilePictureUrl) {
       params = params.set('profilePictureUrl', body.profilePictureUrl);
+    }
+    if (body.bio) {
+      params = params.set('bio', body.bio);
     }
     return this.http.post<UserResponse>(`${API_URL}/users/me`, params);
   }

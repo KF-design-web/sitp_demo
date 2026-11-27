@@ -12,6 +12,9 @@ import com.example.sitp.auth.exception.PasswordMismatchException;
 import com.example.sitp.auth.exception.UsernameAlreadyExistsException;
 import com.example.sitp.course.exception.CourseDeletionBlockedException;
 import com.example.sitp.course.exception.ChapterNotFoundException;
+import com.example.sitp.course.exception.CategoryInUseException;
+import com.example.sitp.course.exception.CategoryNameTakenException;
+import com.example.sitp.course.exception.CategoryNotFoundException;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.exception.CourseOwnershipException;
 import com.example.sitp.course.exception.InvalidVideoLinkException;
@@ -101,6 +104,27 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(),
                         "Episode not found."));
+    }
+
+    @ExceptionHandler(CategoryNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryNotFound(CategoryNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(),
+                        "Category not found."));
+    }
+
+    @ExceptionHandler(CategoryNameTakenException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryNameTaken(CategoryNameTakenException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT.value(),
+                        "A category with this name already exists."));
+    }
+
+    @ExceptionHandler(CategoryInUseException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryInUse(CategoryInUseException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT.value(),
+                        "Courses still sit in this category. Move them before deleting it."));
     }
 
     @ExceptionHandler(NoteNotFoundException.class)
@@ -215,6 +239,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccountDisabled(AccountDisabledException future) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of(HttpStatus.FORBIDDEN.value(), "This account is disabled."));
+    }
+
+    @ExceptionHandler(com.example.sitp.admin.exception.UserHasHistoryException.class)
+    public ResponseEntity<ErrorResponse> handleUserHasHistory(
+            com.example.sitp.admin.exception.UserHasHistoryException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT.value(),
+                        "This account has history (courses, payments, codes or notes). Disable it instead."));
     }
 
     @ExceptionHandler(InvalidPictureException.class)

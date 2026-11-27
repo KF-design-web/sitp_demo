@@ -1,5 +1,8 @@
 package com.example.sitp.verification;
 
+import com.example.sitp.activity.model.ActivityAction;
+import com.example.sitp.activity.model.ActivityTargetType;
+import com.example.sitp.activity.service.ActivityLogger;
 import com.example.sitp.auth.exception.PasswordMismatchException;
 import com.example.sitp.user.model.User;
 import com.example.sitp.user.repository.UserRepository;
@@ -37,6 +40,7 @@ public class VerificationService {
     private final SessionRepositoryPort sessionPort;
     private final EmailSender emailSender;
     private final PasswordEncoder passwordEncoder;
+    private final ActivityLogger activityLogger;
     private final String fromLabel;
 
     public VerificationService(VerificationCodeRepository codeRepository,
@@ -44,12 +48,14 @@ public class VerificationService {
                                SessionRepositoryPort sessionPort,
                                EmailSender emailSender,
                                PasswordEncoder passwordEncoder,
+                               ActivityLogger activityLogger,
                                @Value("${app.mail.from}") String fromLabel) {
         this.codeRepository = codeRepository;
         this.userRepository = userRepository;
         this.sessionPort = sessionPort;
         this.emailSender = emailSender;
         this.passwordEncoder = passwordEncoder;
+        this.activityLogger = activityLogger;
         this.fromLabel = fromLabel;
     }
 
@@ -109,6 +115,8 @@ public class VerificationService {
         userRepository.save(user);
         row.setUsed(true);
         codeRepository.save(row);
+        activityLogger.recordAs(user.getId(), ActivityAction.USER_VERIFIED,
+                ActivityTargetType.USER, user.getId(), user.getUsername(), "Email verified");
         return user;
     }
 
@@ -150,6 +158,8 @@ public class VerificationService {
         userRepository.saveAndFlush(user);
         row.setUsed(true);
         codeRepository.save(row);
+        activityLogger.recordAs(user.getId(), ActivityAction.USER_PASSWORD_RESET,
+                ActivityTargetType.USER, user.getId(), user.getUsername(), "Password reset");
 
         sessionPort.invalidateByUserId(user.getId());
     }

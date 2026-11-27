@@ -322,6 +322,7 @@ interface VideoPreview {
                     [label]="t('trainer.title')"
                     [formControl]="form.controls.title"
                     [error]="titleError()"
+                    [showError]="submitted()"
                   />
                   <div>
                     <label class="block text-sm font-medium text-ink" for="episode-description">
@@ -483,6 +484,7 @@ export class TrainerCoursePage {
   readonly editingEpisode = signal<TrainerChapter | null>(null);
   readonly playing = signal<TrainerChapter | null>(null);
   readonly savingEpisode = signal(false);
+  readonly submitted = signal(false);
   readonly resubmitting = signal(false);
   readonly deleteAsk = signal<TrainerChapter | null>(null);
   readonly coverFailed = signal(false);
@@ -529,11 +531,14 @@ export class TrainerCoursePage {
     const episode = this.playing();
     return episode ? this.embed((episode.videoUrl ?? '').trim()) : { kind: 'none', src: '' };
   });
-  readonly titleError = computed(() =>
-    this.form.controls.title.invalid && this.form.controls.title.touched
+  readonly titleError = computed(() => {
+    this.submitted();
+    this.formValues();
+    const control = this.form.controls.title;
+    return control.invalid && (this.submitted() || control.touched)
       ? this.t('error.required')
-      : ''
-  );
+      : '';
+  });
 
   constructor() {
     effect(() => {
@@ -634,6 +639,7 @@ export class TrainerCoursePage {
   }
 
   startAdd(): void {
+    this.submitted.set(false);
     this.editingEpisode.set(null);
     this.form.reset({
       title: '',
@@ -648,6 +654,7 @@ export class TrainerCoursePage {
   }
 
   startEdit(episode: TrainerChapter): void {
+    this.submitted.set(false);
     this.editingEpisode.set(episode);
     this.form.reset({
       title: episode.title,
@@ -662,6 +669,7 @@ export class TrainerCoursePage {
   }
 
   closeEditor(): void {
+    this.submitted.set(false);
     this.editorOpen.set(false);
     this.editingEpisode.set(null);
   }
@@ -759,6 +767,7 @@ export class TrainerCoursePage {
 
   saveEpisode(): void {
     this.errorMessage.set('');
+    this.submitted.set(true);
     this.form.markAllAsTouched();
     if (this.form.invalid) {
       return;

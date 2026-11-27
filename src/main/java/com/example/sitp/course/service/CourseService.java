@@ -3,6 +3,9 @@ package com.example.sitp.course.service;
 import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
+import com.example.sitp.activity.model.ActivityAction;
+import com.example.sitp.activity.model.ActivityTargetType;
+import com.example.sitp.activity.service.ActivityLogger;
 import com.example.sitp.course.CourseAccessGuard;
 import com.example.sitp.course.VideoLink;
 import com.example.sitp.course.dto.ChapterCard;
@@ -18,9 +21,11 @@ import com.example.sitp.course.exception.CourseDeletionBlockedException;
 import com.example.sitp.course.exception.CourseHasPaymentHistoryException;
 import com.example.sitp.course.exception.ChapterNotFoundException;
 import com.example.sitp.course.exception.CourseNotFoundException;
+import com.example.sitp.course.exception.CategoryNotFoundException;
 import com.example.sitp.course.exception.CourseOwnershipException;
 import com.example.sitp.course.exception.InvalidVideoLinkException;
 import com.example.sitp.course.model.Audience;
+import com.example.sitp.course.model.Category;
 import com.example.sitp.course.model.Chapter;
 import com.example.sitp.course.model.Course;
 import com.example.sitp.course.model.CourseReviewLog;
@@ -28,6 +33,7 @@ import com.example.sitp.course.model.CourseStatus;
 import com.example.sitp.course.repository.ChapterNoteRepository;
 import com.example.sitp.course.repository.ChapterRepository;
 import com.example.sitp.course.repository.CourseRepository;
+import com.example.sitp.course.repository.CategoryRepository;
 import com.example.sitp.course.repository.CourseReviewLogRepository;
 import com.example.sitp.payment.repository.PaymentProofRepository;
 import com.example.sitp.user.model.AccountType;
@@ -64,6 +70,8 @@ public class CourseService {
     private final PaymentProofRepository paymentProofRepository;
     private final UserRepository userRepository;
     private final CourseReviewLogRepository reviewLogRepository;
+    private final CategoryRepository categoryRepository;
+    private final ActivityLogger activityLogger;
 
     public CourseService(CourseRepository courseRepository,
                          ChapterRepository chapterRepository,
@@ -72,7 +80,9 @@ public class CourseService {
                          RedeemableCodeRepository redeemableCodeRepository,
                          PaymentProofRepository paymentProofRepository,
                          UserRepository userRepository,
-                         CourseReviewLogRepository reviewLogRepository) {
+                         CourseReviewLogRepository reviewLogRepository,
+                         CategoryRepository categoryRepository,
+                         ActivityLogger activityLogger) {
 
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
@@ -82,8 +92,11 @@ public class CourseService {
         this.paymentProofRepository = paymentProofRepository;
         this.userRepository = userRepository;
         this.reviewLogRepository = reviewLogRepository;
+        this.categoryRepository = categoryRepository;
+        this.activityLogger = activityLogger;
     }
 
+    @Transactional(readOnly = true)
     public List<CourseResponse> getAll() {
         boolean priceVisible = isKnockerAMember();
 
@@ -93,6 +106,7 @@ public class CourseService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public CourseDetailResponse getById(Long courseId) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(CourseNotFoundException::new);
@@ -158,10 +172,17 @@ public class CourseService {
         for (Map.Entry<Long, Course> entry : courses.entrySet()) {
             Course course = entry.getValue();
             RedeemableCode code = grants.get(entry.getKey());
+            List<Chapter> chapters = chapterRepository.findByCourseIdOrderByPositionAsc(course.getId());
+            Long firstChapterId = chapters.stream()
+                    .filter(chapter -> chapter.getVideoUrl() != null && !chapter.getVideoUrl().isBlank())
+                    .map(Chapter::getId)
+                    .findFirst()
+                    .orElseGet(() -> chapters.isEmpty() ? null : chapters.get(0).getId());
 
             result.add(MyCourseResponse.builder()
                     .courseId(course.getId())
                     .courseTitle(course.getTitle())
+                    .firstChapterId(firstChapterId)
                     .targetAudience(course.getTargetAudience().name())
                     .codeStatus(code.getStatus().name())
                     .accessUntil(computeAccessUntil(user, code))
@@ -201,6 +222,7 @@ public class CourseService {
                 .isAfter(current.getRedeemedAt().plusDays(current.getValidityDays()));
     }
 
+    @Transactional
     public CourseResponse createCourse(CreateCourseRequest request, Long trainerId) {
         User trainer = userRepository.findById(trainerId).orElseThrow();
 
@@ -211,13 +233,19 @@ public class CourseService {
                 .thumbnailUrl(request.getThumbnailUrl())
                 .price(request.getPrice())
                 .targetAudience(request.getTargetAudience())
+                .category(resolveCategory(request.getCategoryId()))
                 .trainer(trainer)
                 .status(CourseStatus.PENDING)
                 .build();
 
-        return CourseResponse.fromEntity(courseRepository.save(course), true);
+        Course saved = courseRepository.save(course);
+        activityLogger.recordAs(trainerId, ActivityAction.COURSE_CREATED,
+                ActivityTargetType.COURSE, saved.getId(), saved.getTitle(),
+                saved.getTargetAudience().name() + " · PENDING");
+        return CourseResponse.fromEntity(saved, true);
     }
 
+    @Transactional(readOnly = true)
     public List<CourseResponse> getMyCourses(Long trainerId) {
         return courseRepository.findByTrainerId(trainerId).stream()
                 .map(course -> CourseResponse.fromEntity(course, true))
@@ -250,13 +278,21 @@ public class CourseService {
         course.setLabels(request.getLabels());
         course.setThumbnailUrl(request.getThumbnailUrl());
         course.setPrice(request.getPrice());
+        if (request.getCategoryId() != null) {
+            course.setCategory(resolveCategory(request.getCategoryId()));
+        }
 
         if (contentChanged && course.effectiveStatus() == CourseStatus.APPROVED) {
             course.setStatus(CourseStatus.PENDING);
             course.setReviewNote(null);
         }
 
-        return CourseResponse.fromEntity(courseRepository.save(course), true);
+        Course saved = courseRepository.save(course);
+        activityLogger.recordAs(trainerId, ActivityAction.COURSE_UPDATED,
+                ActivityTargetType.COURSE, saved.getId(), saved.getTitle(),
+                contentChanged ? "Content changed · " + saved.effectiveStatus().name()
+                        : "Price or category updated · " + saved.effectiveStatus().name());
+        return CourseResponse.fromEntity(saved, true);
     }
 
     @Transactional
@@ -273,6 +309,8 @@ public class CourseService {
         chapterRepository.deleteByCourseId(courseId);
         reviewLogRepository.deleteByCourseId(courseId);
         courseRepository.delete(course);
+        activityLogger.recordAs(trainerId, ActivityAction.COURSE_DELETED,
+                ActivityTargetType.COURSE, courseId, course.getTitle(), null);
     }
 
     @Transactional
@@ -285,7 +323,10 @@ public class CourseService {
         course.setStatus(CourseStatus.PENDING);
         course.setReviewNote(null);
         course.setReviewedAt(null);
-        return CourseResponse.fromEntity(courseRepository.save(course), true);
+        Course saved = courseRepository.save(course);
+        activityLogger.recordAs(trainerId, ActivityAction.COURSE_SUBMITTED,
+                ActivityTargetType.COURSE, saved.getId(), saved.getTitle(), "Sent back to review");
+        return CourseResponse.fromEntity(saved, true);
     }
 
     @Transactional(readOnly = true)
@@ -336,6 +377,8 @@ public class CourseService {
         course.setReviewedAt(decidedAt);
         Course saved = courseRepository.save(course);
         recordDecision(saved, reviewerId, CourseStatus.APPROVED, null, decidedAt);
+        activityLogger.recordAs(reviewerId, ActivityAction.COURSE_APPROVED,
+                ActivityTargetType.COURSE, saved.getId(), saved.getTitle(), null);
         log.info("Course {} approved by user {}.", courseId, reviewerId);
         return CourseReviewResponse.fromEntity(saved);
     }
@@ -351,6 +394,8 @@ public class CourseService {
         course.setReviewedAt(decidedAt);
         Course saved = courseRepository.save(course);
         recordDecision(saved, reviewerId, CourseStatus.REJECTED, reason, decidedAt);
+        activityLogger.recordAs(reviewerId, ActivityAction.COURSE_REJECTED,
+                ActivityTargetType.COURSE, saved.getId(), saved.getTitle(), reason);
         log.info("Course {} rejected by user {}: {}", courseId, reviewerId, reason);
         return CourseReviewResponse.fromEntity(saved);
     }
@@ -411,7 +456,11 @@ public class CourseService {
                 .course(course)
                 .build();
 
-        return ChapterResponse.fromEntity(chapterRepository.save(chapter));
+        Chapter saved = chapterRepository.save(chapter);
+        activityLogger.recordAs(trainerId, ActivityAction.CHAPTER_CREATED,
+                ActivityTargetType.CHAPTER, saved.getId(), saved.getTitle(),
+                course.getTitle());
+        return ChapterResponse.fromEntity(saved);
     }
 
     @Transactional
@@ -429,7 +478,11 @@ public class CourseService {
             chapter.setPosition(request.getPosition());
         }
 
-        return ChapterResponse.fromEntity(chapterRepository.save(chapter));
+        Chapter saved = chapterRepository.save(chapter);
+        activityLogger.recordAs(trainerId, ActivityAction.CHAPTER_UPDATED,
+                ActivityTargetType.CHAPTER, saved.getId(), saved.getTitle(),
+                saved.getCourse().getTitle());
+        return ChapterResponse.fromEntity(saved);
     }
 
     @Transactional
@@ -437,8 +490,12 @@ public class CourseService {
         Chapter chapter = chapterForTrainer(chapterId, trainerId);
         markForReview(chapter.getCourse());
 
+        String title = chapter.getTitle();
+        String courseTitle = chapter.getCourse().getTitle();
         noteRepository.deleteByChapterId(chapterId);
         chapterRepository.delete(chapter);
+        activityLogger.recordAs(trainerId, ActivityAction.CHAPTER_DELETED,
+                ActivityTargetType.CHAPTER, chapterId, title, courseTitle);
     }
 
     private void requireSupportedVideoLink(String videoUrl) {
@@ -482,6 +539,14 @@ public class CourseService {
         return authentication != null
                 && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof Long;
+    }
+
+    private Category resolveCategory(Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        return categoryRepository.findById(categoryId)
+                .orElseThrow(CategoryNotFoundException::new);
     }
 
     private Long knockerMemberId() {

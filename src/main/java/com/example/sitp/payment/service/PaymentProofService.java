@@ -6,6 +6,9 @@ import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.access.repository.SessionRepository;
 import com.example.sitp.access.service.RedeemableCodeService;
+import com.example.sitp.activity.model.ActivityAction;
+import com.example.sitp.activity.model.ActivityTargetType;
+import com.example.sitp.activity.service.ActivityLogger;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.repository.CourseRepository;
@@ -43,6 +46,7 @@ public class PaymentProofService {
     private final RedeemableCodeService redeemableCodeService;
     private final RedeemableCodeRepository codeRepository;
     private final SessionRepository sessionRepository;
+    private final ActivityLogger activityLogger;
 
     public PaymentProofService(PaymentProofRepository proofRepository,
                                CourseRepository courseRepository,
@@ -50,7 +54,8 @@ public class PaymentProofService {
                                ReceiptFileStore receiptFileStore,
                                RedeemableCodeService redeemableCodeService,
                                RedeemableCodeRepository codeRepository,
-                               SessionRepository sessionRepository) {
+                               SessionRepository sessionRepository,
+                               ActivityLogger activityLogger) {
         this.proofRepository = proofRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
@@ -58,6 +63,7 @@ public class PaymentProofService {
         this.redeemableCodeService = redeemableCodeService;
         this.codeRepository = codeRepository;
         this.sessionRepository = sessionRepository;
+        this.activityLogger = activityLogger;
     }
 
     @Transactional
@@ -115,7 +121,12 @@ public class PaymentProofService {
                 .status(PaymentProofStatus.PENDING)
                 .build();
 
-        return PaymentProofResponse.fromEntity(proofRepository.save(proof));
+        PaymentProof saved = proofRepository.save(proof);
+        activityLogger.recordAs(uploaderId, ActivityAction.PAYMENT_SUBMITTED,
+                ActivityTargetType.PAYMENT, saved.getId(), "Payment #" + saved.getId(),
+                money(saved.getAmount()) + " · " + saved.getPaymentMethod()
+                        + " · " + course.getTitle());
+        return PaymentProofResponse.fromEntity(saved);
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +152,11 @@ public class PaymentProofService {
 
     @Transactional
     public PaymentProofResponse approve(Long proofId) {
+        return approve(proofId, activityLogger.currentUserId());
+    }
+
+    @Transactional
+    public PaymentProofResponse approve(Long proofId, Long deciderId) {
         PaymentProof proof = findDecidable(proofId);
         User buyer = proof.getUploader();
 
@@ -158,20 +174,47 @@ public class PaymentProofService {
         proof.setLinkedCode(code);
         proof.setStatus(PaymentProofStatus.APPROVED);
         proof.setDecidedAt(LocalDateTime.now());
+        proof.setDecidedBy(decider(deciderId));
 
-        return PaymentProofResponse.fromEntity(proofRepository.save(proof));
+        PaymentProof saved = proofRepository.save(proof);
+        activityLogger.recordAs(deciderId, ActivityAction.PAYMENT_APPROVED,
+                ActivityTargetType.PAYMENT, saved.getId(), "Payment #" + saved.getId(),
+                money(saved.getAmount()) + " · " + saved.getPaymentMethod()
+                        + " · " + saved.getCourse().getTitle());
+        return PaymentProofResponse.fromEntity(saved);
     }
 
     @Transactional
     public PaymentProofResponse reject(Long proofId) {
+        return reject(proofId, activityLogger.currentUserId());
+    }
+
+    @Transactional
+    public PaymentProofResponse reject(Long proofId, Long deciderId) {
         PaymentProof proof = findDecidable(proofId);
 
         proof.setStatus(PaymentProofStatus.REJECTED);
         proof.setDecidedAt(LocalDateTime.now());
-        PaymentProofResponse response = PaymentProofResponse.fromEntity(proofRepository.save(proof));
+        proof.setDecidedBy(decider(deciderId));
+        PaymentProof saved = proofRepository.save(proof);
+        PaymentProofResponse response = PaymentProofResponse.fromEntity(saved);
+
+        activityLogger.recordAs(deciderId, ActivityAction.PAYMENT_REJECTED,
+                ActivityTargetType.PAYMENT, saved.getId(), "Payment #" + saved.getId(),
+                money(saved.getAmount()) + " · " + saved.getPaymentMethod()
+                        + " · " + saved.getCourse().getTitle());
 
         sessionRepository.invalidateByUserId(proof.getUploader().getId());
         return response;
+    }
+
+    private User decider(Long deciderId) {
+        return deciderId == null ? null : userRepository.findById(deciderId).orElse(null);
+    }
+
+    private String money(java.math.BigDecimal amount) {
+        java.math.BigDecimal value = amount == null ? java.math.BigDecimal.ZERO : amount;
+        return value.stripTrailingZeros().toPlainString() + " FCFA";
     }
 
     private PaymentProof findDecidable(Long proofId) {

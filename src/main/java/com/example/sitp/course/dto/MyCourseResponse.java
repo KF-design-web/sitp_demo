@@ -16,6 +16,10 @@ public class MyCourseResponse {
     @Schema(description = "The course title.")
     private final String courseTitle;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The episode Resume opens: the first with a video, else the first episode; null when the course has none.")
+    private final Long firstChapterId;
+
     @Schema(description = "Who the course is for: INTERN or OUTSIDER.")
     private final String targetAudience;
 

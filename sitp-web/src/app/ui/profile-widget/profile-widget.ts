@@ -112,6 +112,19 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
                 (uploaded)="onPictureUploaded($event)"
                 (removed)="onPictureRemoved()"
               />
+              @if (user()?.role === 'TRAINER') {
+                <div>
+                  <label for="profile-bio" class="text-sm font-medium text-ink">{{ t('dashboard.editBio') }}</label>
+                  <textarea
+                    id="profile-bio"
+                    rows="3"
+                    maxlength="1000"
+                    formControlName="bio"
+                    class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  ></textarea>
+                  <p class="mt-1 text-xs text-muted">{{ t('dashboard.editBioHint') }}</p>
+                </div>
+              }
               <div class="flex gap-2">
                 <app-button type="submit" compact [loading]="saving()">
                   {{ t('dashboard.saveProfile') }}
@@ -151,6 +164,7 @@ export class ProfileWidget {
   readonly editForm = this.fb.group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(30)]],
     profilePictureUrl: [''],
+    bio: ['', [Validators.maxLength(1000)]],
   });
 
   private readonly pictureUrlChanges = toSignal(
@@ -211,6 +225,7 @@ export class ProfileWidget {
     this.editForm.patchValue({
       username: u.username,
       profilePictureUrl: u.profilePictureUrl ?? '',
+      bio: u.bio ?? '',
     });
     this.message.set('');
     this.error.set(false);
@@ -245,11 +260,12 @@ export class ProfileWidget {
     }
 
     this.saving.set(true);
-    const { username, profilePictureUrl } = this.editForm.getRawValue();
+    const { username, profilePictureUrl, bio } = this.editForm.getRawValue();
 
     this.authService.updateProfile({
       username: username.trim().toLowerCase(),
       profilePictureUrl: profilePictureUrl || undefined,
+      bio: bio.trim() || undefined,
     }).subscribe({
       next: (updated) => {
         this.session.setUser(updated);

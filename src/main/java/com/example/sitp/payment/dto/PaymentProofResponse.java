@@ -25,6 +25,7 @@ public class PaymentProofResponse {
     private PaymentProofStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime decidedAt;
+    private String decidedByName;
 
     public static PaymentProofResponse fromEntity(PaymentProof proof) {
         return PaymentProofResponse.builder()
@@ -41,6 +42,10 @@ public class PaymentProofResponse {
                 .status(proof.getStatus())
                 .createdAt(proof.getCreatedAt())
                 .decidedAt(proof.getDecidedAt())
+                .decidedByName(proof.getDecidedBy() == null
+                        ? null
+                        : (proof.getDecidedBy().getFirstName() + " "
+                                + proof.getDecidedBy().getLastName()).trim())
                 .build();
     }
 }
