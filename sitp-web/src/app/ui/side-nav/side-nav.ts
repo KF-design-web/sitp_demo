@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { LucideAngularModule, PanelLeftClose, PanelLeftOpen } from 'lucide-angular';
 import { filter } from 'rxjs';
 import { LangService } from '../../core/lang.service';
+import { SessionService } from '../../core/session.service';
 
 interface SideLink {
   labelKey: string;
@@ -68,6 +69,7 @@ interface SideLink {
 export class SideNav {
   private readonly router = inject(Router);
   private readonly lang = inject(LangService);
+  private readonly session = inject(SessionService);
 
   private readonly url = signal(this.router.url);
 
@@ -101,25 +103,40 @@ export class SideNav {
     );
   }
 
-  protected readonly links = computed<SideLink[]>(() =>
-    this.admin()
-      ? [
-          { labelKey: 'nav.adminOverview', path: '/admin', exact: true },
-          { labelKey: 'nav.courseReview', path: '/admin/courses/review' },
-          { labelKey: 'nav.payments', path: '/admin/payments' },
-          { labelKey: 'nav.codes', path: '/admin/codes' },
-          { labelKey: 'nav.users', path: '/admin/users' },
-        ]
-      : [
-          { labelKey: 'nav.trainerOverview', path: '/trainer', exact: true },
-          { labelKey: 'nav.trainerCourses', path: '/trainer/courses', exact: true },
-          { labelKey: 'nav.newCourse', path: '/trainer/courses/new' },
-          { labelKey: 'nav.performance', path: '/trainer/performance' },
-          { labelKey: 'nav.insights', path: '/trainer/insights' },
-          { labelKey: 'nav.payouts', path: '/trainer/payouts' },
-          { labelKey: 'nav.communications', path: '/trainer/communications' },
-        ]
-  );
+  protected readonly links = computed<SideLink[]>(() => {
+    if (!this.admin()) {
+      return [
+        { labelKey: 'nav.trainerOverview', path: '/trainer', exact: true },
+        { labelKey: 'nav.trainerCourses', path: '/trainer/courses', exact: true },
+        { labelKey: 'nav.newCourse', path: '/trainer/courses/new' },
+        { labelKey: 'nav.performance', path: '/trainer/performance' },
+        { labelKey: 'nav.insights', path: '/trainer/insights' },
+        { labelKey: 'nav.payouts', path: '/trainer/payouts' },
+        { labelKey: 'nav.communications', path: '/trainer/communications' },
+      ];
+    }
+
+    const links: SideLink[] = [
+      {
+        labelKey:
+          this.session.user()?.role === 'BOSS' ? 'nav.commandCentre' : 'nav.operations',
+        path: '/admin',
+        exact: true,
+      },
+      { labelKey: 'nav.courseReview', path: '/admin/courses/review' },
+    ];
+    if (this.session.user()?.role === 'BOSS') {
+      links.push({ labelKey: 'nav.categories', path: '/admin/categories' });
+      links.push({ labelKey: 'nav.activity', path: '/admin/activity' });
+    }
+    links.push(
+      { labelKey: 'nav.payments', path: '/admin/payments' },
+      { labelKey: 'nav.codes', path: '/admin/codes' },
+      { labelKey: 'nav.users', path: '/admin/users' }
+    );
+
+    return links;
+  });
 
   protected readonly PanelLeftClose = PanelLeftClose;
   protected readonly PanelLeftOpen = PanelLeftOpen;

@@ -57,6 +57,20 @@ public class Course {
     @JoinColumn(name = "trainer_id")
     private User trainer;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "category_id")
+    private Category category;
+
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    void stampCreatedAt() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
+
     public CourseStatus effectiveStatus() {
         return status == null ? CourseStatus.APPROVED : status;
     }

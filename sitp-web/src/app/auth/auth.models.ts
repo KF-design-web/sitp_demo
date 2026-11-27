@@ -10,6 +10,7 @@ export interface UserResponse {
   gender: 'MALE' | 'FEMALE' | null;
   birthdate: string | null;
   profilePictureUrl: string | null;
+  bio?: string | null;
   role: string;
   accountType: string;
   enabled: boolean;
@@ -19,6 +20,7 @@ export interface UserResponse {
 export interface MyCourseResponse {
   courseId: number;
   courseTitle: string;
+  firstChapterId?: number | null;
   targetAudience: string;
   codeStatus: string;
   accessUntil: string | null;

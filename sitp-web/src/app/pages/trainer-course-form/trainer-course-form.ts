@@ -4,6 +4,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TrainerService } from '../../trainer/trainer.service';
 import { CourseFormValues, CourseStatus } from '../../trainer/trainer.models';
+import { CategoryService } from '../../categories/category.service';
+import { Category } from '../../courses/courses.models';
 import { LangService } from '../../core/lang.service';
 import { ToastService } from '../../core/toast.service';
 import { Button } from '../../ui/button/button';
@@ -59,6 +61,7 @@ import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
                   [label]="t('trainer.title')"
                   [formControl]="form.controls.title"
                   [error]="titleError()"
+                  [showError]="submitted()"
                 />
                 <div>
                   <label class="block text-sm font-medium text-ink" for="course-description">
@@ -93,6 +96,13 @@ import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
                     [formControl]="form.controls.targetAudience"
                   />
                 }
+                <app-select-field
+                  [label]="t('trainer.category')"
+                  [placeholder]="t('trainer.categoryPlaceholder')"
+                  [options]="categoryOptions()"
+                  [error]="categoryError()"
+                  [formControl]="form.controls.categoryId"
+                />
               </div>
             </section>
 
@@ -187,6 +197,7 @@ export class TrainerCourseFormPage {
   private toast = inject(ToastService);
   private lang = inject(LangService);
   private fb = inject(NonNullableFormBuilder);
+  private categoryService = inject(CategoryService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -196,6 +207,7 @@ export class TrainerCourseFormPage {
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly resubmitting = signal(false);
+  readonly submitted = signal(false);
   readonly errorMessage = signal('');
   readonly status = signal<CourseStatus>('PENDING');
   readonly reviewNote = signal<string | null>(null);
@@ -213,7 +225,16 @@ export class TrainerCourseFormPage {
     thumbnailUrl: [''],
     targetAudience: ['OUTSIDER' as 'INTERN' | 'OUTSIDER', [Validators.required]],
     price: [''],
+    categoryId: ['', [Validators.required]],
   });
+
+  readonly categories = signal<Category[]>([]);
+  readonly categoryOptions = computed(() =>
+    this.categories().map((category) => ({
+      value: String(category.id),
+      label: this.lang.lang() === 'fr' && category.nameFr ? category.nameFr : category.name,
+    }))
+  );
 
   private readonly formValues = toSignal(this.form.valueChanges, {
     initialValue: this.form.getRawValue(),
@@ -222,13 +243,30 @@ export class TrainerCourseFormPage {
   readonly coverPreview = computed(() => (this.formValues().thumbnailUrl ?? '').trim());
   readonly coverVisible = computed(() => this.coverPreview().length > 0 && !this.coverFailed());
 
-  readonly titleError = computed(() =>
-    this.form.controls.title.invalid && this.form.controls.title.touched
+  readonly titleError = computed(() => {
+    this.submitted();
+    this.formValues();
+    const control = this.form.controls.title;
+    return control.invalid && (this.submitted() || control.touched)
       ? this.t('error.required')
-      : ''
-  );
+      : '';
+  });
+
+  readonly categoryError = computed(() => {
+    this.submitted();
+    this.formValues();
+    const control = this.form.controls.categoryId;
+    return control.invalid && (this.submitted() || control.touched)
+      ? this.t('error.required')
+      : '';
+  });
 
   constructor() {
+    this.categoryService.list().subscribe({
+      next: (list) => this.categories.set(list),
+      error: () => this.categories.set([]),
+    });
+
     effect(() => {
       this.coverPreview();
       this.coverFailed.set(false);
@@ -252,6 +290,7 @@ export class TrainerCourseFormPage {
             thumbnailUrl: course.thumbnailUrl ?? '',
             targetAudience: course.targetAudience,
             price: course.price === null || course.price === undefined ? '' : String(course.price),
+            categoryId: course.category ? String(course.category.id) : '',
           });
           this.loading.set(false);
         },
@@ -289,6 +328,7 @@ export class TrainerCourseFormPage {
 
   save(): void {
     this.errorMessage.set('');
+    this.submitted.set(true);
     this.form.markAllAsTouched();
     if (this.form.invalid) {
       return;
@@ -301,6 +341,7 @@ export class TrainerCourseFormPage {
       labels: values.labels.trim(),
       thumbnailUrl: values.thumbnailUrl.trim(),
       price: values.price.trim(),
+      categoryId: values.categoryId,
     };
     if (!this.editing()) {
       body.targetAudience = values.targetAudience;
@@ -355,6 +396,7 @@ export class TrainerCourseFormPage {
       thumbnailUrl: string;
       price?: string;
       targetAudience?: string;
+      categoryId?: string;
     } = {
       title: values.title,
       description: values.description,
@@ -363,6 +405,9 @@ export class TrainerCourseFormPage {
     };
     if (values.price) {
       body.price = values.price;
+    }
+    if (values.categoryId) {
+      body.categoryId = values.categoryId;
     }
     if (withAudience) {
       body.targetAudience = values.targetAudience;

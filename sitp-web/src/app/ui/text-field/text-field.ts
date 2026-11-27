@@ -67,6 +67,7 @@ export class TextField implements ControlValueAccessor {
   type = input<'text' | 'password' | 'email' | 'date'>('text');
   hint = input<string>();
   error = input<string>();
+  showError = input(false);
   touched = output<void>();
 
   readonly id = `tf-${nextId++}`;
@@ -77,7 +78,9 @@ export class TextField implements ControlValueAccessor {
   readonly blurred = signal(false);
   readonly disabled = signal(false);
 
-  readonly showInvalid = computed(() => this.blurred() && !!this.error());
+  readonly showInvalid = computed(
+    () => (this.blurred() || this.showError()) && !!this.error()
+  );
 
   value = '';
   private onChange: (v: string) => void = () => {};

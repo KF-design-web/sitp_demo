@@ -67,7 +67,11 @@ import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
                 compact
                 class="mt-3"
                 [disabled]="!course.accessValid"
-                [routerLink]="['/courses', course.courseId]"
+                [routerLink]="
+                  course.firstChapterId != null
+                    ? ['/learn', course.courseId, course.firstChapterId]
+                    : ['/courses', course.courseId]
+                "
               >
                 {{ course.accessValid ? t('dashboard.resume') : t('dashboard.statusExpired') }}
               </app-button>
@@ -95,8 +99,8 @@ export class DashboardPage {
       this.router.navigate(['/login']);
       return;
     }
-    if (u.role === 'ADMIN_ASSISTANT') {
-      this.router.navigate(['/admin/payments']);
+    if (u.role === 'ADMIN_ASSISTANT' || u.role === 'BOSS') {
+      this.router.navigate(['/admin']);
       return;
     }
     this.loadCourses();

@@ -9,6 +9,9 @@ import com.example.sitp.access.exception.CourseAlreadyHeldException;
 import com.example.sitp.access.model.RedeemableCode;
 import com.example.sitp.access.model.RedeemableCodeStatus;
 import com.example.sitp.access.repository.RedeemableCodeRepository;
+import com.example.sitp.activity.model.ActivityAction;
+import com.example.sitp.activity.model.ActivityTargetType;
+import com.example.sitp.activity.service.ActivityLogger;
 import com.example.sitp.common.SecureCodeGenerator;
 import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.model.Audience;
@@ -38,15 +41,18 @@ public class RedeemableCodeService {
     private final CourseRepository courseRepository;
     private final SecureCodeGenerator codeGenerator;
     private final UserRepository userRepository;
+    private final ActivityLogger activityLogger;
 
     public RedeemableCodeService(RedeemableCodeRepository codeRepository,
                                   CourseRepository courseRepository,
                                   SecureCodeGenerator codeGenerator,
-                                  UserRepository userRepository) {
+                                  UserRepository userRepository,
+                                  ActivityLogger activityLogger) {
         this.codeRepository = codeRepository;
         this.courseRepository = courseRepository;
         this.codeGenerator = codeGenerator;
         this.userRepository = userRepository;
+        this.activityLogger = activityLogger;
     }
 
     @Transactional
@@ -89,7 +95,12 @@ public class RedeemableCodeService {
                     .build());
         }
 
-        return codeRepository.saveAll(codes);
+        List<RedeemableCode> saved = codeRepository.saveAll(codes);
+        activityLogger.record(ActivityAction.CODE_MINTED, ActivityTargetType.CODE, null,
+                saved.size() + (saved.size() == 1 ? " code" : " codes"),
+                course.getTitle() + " · "
+                        + (timeBox == null ? "lifetime" : timeBox + " days"));
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -189,6 +200,8 @@ public class RedeemableCodeService {
         code.setRedeemedAt(LocalDateTime.now());
 
         RedeemableCode saved = codeRepository.save(code);
+        activityLogger.recordAs(userId, ActivityAction.CODE_REDEEMED, ActivityTargetType.CODE,
+                saved.getId(), saved.getCode(), saved.getCourse().getTitle());
 
         return RedeemResponse.of(
                 saved.getCourse().getId(),
@@ -206,6 +219,11 @@ public class RedeemableCodeService {
 
     @Transactional
     public CodeResponse revoke(String codeString) {
+        return revoke(codeString, activityLogger.currentUserId());
+    }
+
+    @Transactional
+    public CodeResponse revoke(String codeString, Long actorId) {
         RedeemableCode code = codeRepository.findByCode(codeString)
                 .orElseThrow(CodeNotFoundException::new);
 
@@ -215,7 +233,12 @@ public class RedeemableCodeService {
 
         code.setStatus(RedeemableCodeStatus.REVOKED);
         code.setRevokedAt(LocalDateTime.now());
+        if (actorId != null) {
+            code.setRevokedBy(userRepository.findById(actorId).orElse(null));
+        }
         RedeemableCode saved = codeRepository.save(code);
+        activityLogger.recordAs(actorId, ActivityAction.CODE_REVOKED, ActivityTargetType.CODE,
+                saved.getId(), saved.getCode(), saved.getCourse().getTitle());
         return CodeResponse.fromEntity(saved);
     }
 

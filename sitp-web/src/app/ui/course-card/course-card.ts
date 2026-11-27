@@ -46,6 +46,16 @@ import { LangService } from '../../core/lang.service';
           <lucide-icon [img]="chip().icon" [size]="16" />
           {{ t('courses.audience-' + course().targetAudience) }}
         </span>
+
+        @if (course().trainerId && course().trainerName) {
+          <p class="text-xs text-muted">
+            {{ t('courses.trainer') }}:
+            <a
+              [routerLink]="['/trainer', course().trainerId]"
+              class="font-medium text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-primary"
+            >{{ course().trainerName }}</a>
+          </p>
+        }
       </div>
 
       <div class="px-6 pb-6">

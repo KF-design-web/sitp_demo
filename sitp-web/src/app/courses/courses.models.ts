@@ -1,3 +1,19 @@
+export interface CategoryRef {
+  id: number;
+  name: string;
+  nameFr?: string | null;
+  slug: string;
+}
+
+export interface Category extends CategoryRef {
+  courseCount: number;
+}
+
+export interface PublicStats {
+  publishedCourses: number;
+  instructors: number;
+}
+
 export interface CourseSummary {
   id: number;
   title: string;
@@ -5,6 +21,9 @@ export interface CourseSummary {
   targetAudience: 'INTERN' | 'OUTSIDER';
   price?: number | null;
   priceVisible?: boolean;
+  category?: CategoryRef | null;
+  trainerId?: number | null;
+  trainerName?: string | null;
 }
 
 const COURSE_THUMBNAILS: Record<string, string> = {
@@ -37,5 +56,8 @@ export interface CourseDetail {
   targetAudience: 'INTERN' | 'OUTSIDER';
   price?: number | null;
   priceVisible: boolean;
+  category?: CategoryRef | null;
+  trainerId?: number | null;
+  trainerName?: string | null;
   chapters: ChapterSummary[];
 }

@@ -3,14 +3,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CourseService } from '../../courses/courses.service';
-import { ChapterSummary, CourseDetail } from '../../courses/courses.models';
+import { ChapterSummary, CourseDetail, CategoryRef } from '../../courses/courses.models';
 import { formatXaf } from '../../courses/format-xaf';
 import { youtubeThumbnailUrl } from '../../core/video-thumbnail';
+import { parseVideoEmbed } from '../../core/video-embed';
 import { CodesService } from '../../codes/codes.service';
 import { RedeemConfirmation } from '../../codes/codes.models';
 import { PaymentsService } from '../../payments/payments.service';
@@ -21,6 +25,12 @@ import { Button } from '../../ui/button/button';
 import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
 import { LangService } from '../../core/lang.service';
 import { ToastService } from '../../core/toast.service';
+import { CrumbLabelService } from '../../core/crumb-label.service';
+
+interface PlayerEmbed {
+  kind: 'iframe' | 'video' | 'none';
+  src: SafeResourceUrl | null;
+}
 
 @Component({
   selector: 'app-course-detail-page',
@@ -218,7 +228,26 @@ import { ToastService } from '../../core/toast.service';
 
         <h1 class="mt-4 text-[28px] font-bold text-ink">{{ tText(course()!.title) }}</h1>
         <p class="mt-2 whitespace-pre-line text-base text-muted">{{ tText(course()!.description) }}</p>
+        @if (course()!.trainerId && course()!.trainerName) {
+          <p class="mt-2 text-sm text-muted">
+            {{ t('detail.trainer') }}
+            <a
+              [routerLink]="['/trainer', course()!.trainerId]"
+              class="font-semibold text-primary hover:underline"
+            >
+              {{ course()!.trainerName }}
+            </a>
+          </p>
+        }
         <div class="mt-4 flex flex-wrap items-center gap-3">
+          @if (course()!.category; as category) {
+            <a
+              [routerLink]="['/categories', category.slug]"
+              class="inline-flex items-center rounded-full border border-line bg-bg px-3 py-1 text-sm font-medium text-muted hover:border-primary hover:text-primary"
+            >
+              {{ categoryLabel(category) }}
+            </a>
+          }
           <span
             class="inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium"
             [class]="course()!.targetAudience === 'INTERN'
@@ -232,13 +261,50 @@ import { ToastService } from '../../core/toast.service';
           }
         </div>
 
+        @if (selectedChapter(); as active) {
+          <section
+            #playerShell
+            class="mt-8 overflow-hidden rounded-xl border border-line bg-surface shadow-card"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('detail.now-playing') }}</p>
+                <h2 class="truncate text-sm font-semibold text-ink">
+                  {{ tText(active.title) || t('detail.chapter-fallback-title') }}
+                </h2>
+              </div>
+              <a
+                [routerLink]="['/learn', course()!.id, active.id]"
+                class="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
+              >
+                {{ t('detail.open-classroom') }}
+              </a>
+            </div>
+            @if (playerEmbed().kind === 'iframe') {
+              <iframe
+                class="aspect-video w-full bg-black"
+                [src]="playerEmbed().src"
+                title="episode player"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowfullscreen
+              ></iframe>
+            } @else if (playerEmbed().kind === 'video') {
+              <video class="aspect-video w-full bg-black" [src]="playerEmbed().src" controls></video>
+            } @else {
+              <div class="flex aspect-video items-center justify-center bg-black/90 px-6 text-center text-sm text-white/70">
+                {{ t('learn.no-video') }}
+              </div>
+            }
+          </section>
+        }
+
         <h2 class="mt-10 text-xl font-semibold text-ink">{{ t('detail.chapters-heading') }}</h2>
         <ol class="mt-4 space-y-3">
           @for (chapter of course()!.chapters; track chapter.id) {
-            <li>
+            <li class="flex items-center gap-2">
               <a
                 [routerLink]="['/learn', course()!.id, chapter.id]"
-                class="flex items-center gap-4 rounded-xl border border-line bg-surface p-4 shadow-card transition hover:border-primary"
+                class="flex flex-1 items-center gap-4 rounded-xl border border-line bg-surface p-4 shadow-card transition hover:border-primary"
               >
                 <span class="w-8 text-center text-lg font-bold text-primary">{{ chapter.position }}</span>
                 <div class="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-primary-soft to-line">
@@ -258,21 +324,24 @@ import { ToastService } from '../../core/toast.service';
                   }
                 </div>
                 <span class="flex-1 font-medium text-ink">{{ tText(chapter.title) || t('detail.chapter-fallback-title') }}</span>
-                <span class="text-sm font-semibold text-primary">▶</span>
+                @if (!hasVideo(chapter)) {
+                  <span class="text-xs text-muted">{{ t('detail.no-video') }}</span>
+                }
               </a>
+              @if (hasVideo(chapter)) {
+                <button
+                  type="button"
+                  class="shrink-0 px-2 text-lg font-semibold text-primary hover:text-primary-dark"
+                  [attr.aria-label]="t('detail.play')"
+                  [title]="t('detail.play')"
+                  (click)="selectChapter(chapter)"
+                >
+                  ▶
+                </button>
+              }
             </li>
           }
         </ol>
-        @if (course()!.chapters.length > 0) {
-          <div class="mt-6">
-            <a
-              [routerLink]="['/learn', course()!.id, course()!.chapters[0].id]"
-              class="inline-flex items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-dark"
-            >
-              {{ t('detail.start-learning') }}
-            </a>
-          </div>
-        }
       }
     </section>
   `,
@@ -286,8 +355,24 @@ export class CourseDetailPage {
   private session = inject(SessionService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private sanitizer = inject(DomSanitizer);
+  private crumbLabels = inject(CrumbLabelService);
 
   readonly course = signal<CourseDetail | null>(null);
+  readonly selectedChapter = signal<ChapterSummary | null>(null);
+
+  private readonly playerShell = viewChild<ElementRef<HTMLElement>>('playerShell');
+
+  readonly playerEmbed = computed<PlayerEmbed>(() => {
+    const embed = parseVideoEmbed(this.selectedChapter()?.videoUrl);
+    if (embed.kind === 'none') {
+      return { kind: 'none', src: null };
+    }
+    return {
+      kind: embed.kind === 'direct' ? 'video' : 'iframe',
+      src: this.sanitizer.bypassSecurityTrustResourceUrl(embed.src),
+    };
+  });
   readonly notFound = signal(false);
   readonly error = signal(false);
   readonly locked = signal(false);
@@ -316,6 +401,15 @@ export class CourseDetailPage {
     return (chapter.thumbnailUrl ?? '').trim() || youtubeThumbnailUrl(chapter.videoUrl);
   }
 
+  hasVideo(chapter: ChapterSummary): boolean {
+    return parseVideoEmbed(chapter.videoUrl).kind !== 'none';
+  }
+
+  selectChapter(chapter: ChapterSummary): void {
+    this.selectedChapter.set(chapter);
+    this.playerShell()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
   readonly thumbFailed = signal<Set<number>>(new Set());
 
   failThumbnail(chapterId: number): void {
@@ -335,9 +429,18 @@ export class CourseDetailPage {
     this.notFound.set(false);
     this.locked.set(false);
     this.course.set(null);
+    this.selectedChapter.set(null);
 
     this.courseService.getById(this.courseId()).subscribe({
-      next: (card) => this.course.set(card),
+      next: (card) => {
+        this.course.set(card);
+        this.crumbLabels.set('/courses/' + card.id, card.title);
+        this.selectedChapter.set(
+          card.chapters.find((chapter) => parseVideoEmbed(chapter.videoUrl).kind !== 'none')
+            ?? card.chapters[0]
+            ?? null,
+        );
+      },
       error: (err: { status?: number }) => {
         if (err?.status === 404) {
           this.notFound.set(true);
@@ -506,5 +609,9 @@ export class CourseDetailPage {
 
   tText(en: string): string {
     return this.langService.tText(en);
+  }
+
+  categoryLabel(category: CategoryRef): string {
+    return this.langService.lang() === 'fr' && category.nameFr ? category.nameFr : category.name;
   }
 }

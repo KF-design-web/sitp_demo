@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { LangService } from '../../core/lang.service';
+import { CrumbLabelService } from '../../core/crumb-label.service';
 
 interface Crumb {
   label: string;
@@ -46,6 +47,7 @@ interface Crumb {
 export class Breadcrumbs {
   private readonly router = inject(Router);
   private readonly lang = inject(LangService);
+  private readonly crumbLabels = inject(CrumbLabelService);
 
   private readonly url = signal(this.router.url);
 
@@ -66,10 +68,11 @@ export class Breadcrumbs {
     }
 
     const segments = raw.split('/').filter(Boolean);
+    const labels = this.crumbLabels.current();
     let path = '';
     return segments.map((segment) => {
       path += `/${segment}`;
-      return { label: this.labelFor(segment), url: path };
+      return { label: this.labelFor(path, segment, labels), url: this.urlFor(segments, path, segment) };
     });
   });
 
@@ -86,9 +89,16 @@ export class Breadcrumbs {
     ].some((prefix) => url === prefix || url.startsWith(`${prefix}/`));
   }
 
-  private labelFor(segment: string): string {
+  private urlFor(segments: string[], path: string, segment: string): string {
+    if (segments[0] === 'learn' && /^\d+$/.test(segment) && path === `/learn/${segment}`) {
+      return `/courses/${segment}`;
+    }
+    return path;
+  }
+
+  private labelFor(path: string, segment: string, labels: Record<string, string>): string {
     if (/^\d+$/.test(segment)) {
-      return `#${segment}`;
+      return labels[path] ?? `#${segment}`;
     }
     const key = `crumb.${segment}`;
     const translated = this.lang.t(key);

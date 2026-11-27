@@ -36,4 +36,7 @@ public class CreateCourseRequest {
     @DecimalMin(value = "0.00", message = "Price must be zero or more.")
     private BigDecimal price;
 
+    @Schema(description = "The category this course belongs to (a Boss-managed list).")
+    private Long categoryId;
+
 }

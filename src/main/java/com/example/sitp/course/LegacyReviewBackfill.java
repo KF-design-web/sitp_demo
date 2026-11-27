@@ -7,10 +7,6 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/**
- * Stamps courses decided before reviewed_at existed. Runs at boot, not as a one-off script, so a
- * restored or re-seeded database gets the same treatment as the current one.
- */
 @Component
 public class LegacyReviewBackfill {
 

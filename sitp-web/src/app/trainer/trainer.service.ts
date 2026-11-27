@@ -15,6 +15,7 @@ interface CourseFormBody {
   thumbnailUrl: string;
   targetAudience?: string;
   price?: string;
+  categoryId?: string;
 }
 
 interface EpisodeFormBody {

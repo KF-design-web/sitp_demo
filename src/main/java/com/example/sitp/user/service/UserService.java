@@ -1,5 +1,8 @@
 package com.example.sitp.user.service;
 
+import com.example.sitp.activity.model.ActivityAction;
+import com.example.sitp.activity.model.ActivityTargetType;
+import com.example.sitp.activity.service.ActivityLogger;
 import com.example.sitp.auth.exception.UsernameAlreadyExistsException;
 import com.example.sitp.user.dto.UpdateProfileRequest;
 import com.example.sitp.user.dto.UserResponse;
@@ -12,9 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final ActivityLogger activityLogger;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, ActivityLogger activityLogger) {
         this.userRepository = userRepository;
+        this.activityLogger = activityLogger;
     }
 
     @Transactional
@@ -33,7 +38,11 @@ public class UserService {
         } else {
             user.setProfilePictureUrl(null);
         }
+        user.setBio(request.getBio());
 
-        return UserResponse.fromEntity(userRepository.save(user));
+        User saved = userRepository.save(user);
+        activityLogger.recordAs(userId, ActivityAction.USER_PROFILE_UPDATED,
+                ActivityTargetType.USER, saved.getId(), saved.getUsername(), "Profile updated");
+        return UserResponse.fromEntity(saved);
     }
 }

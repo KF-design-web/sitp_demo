@@ -26,6 +26,7 @@ public class UserResponse {
     private final Gender gender;
     private final LocalDate birthdate;
     private final String profilePictureUrl;
+    private final String bio;
     private final Role role;
     private final AccountType accountType;
     private final boolean enabled;
@@ -44,6 +45,7 @@ public class UserResponse {
                 .gender(user.getGender())
                 .birthdate(user.getBirthdate())
                 .profilePictureUrl(user.getProfilePictureUrl())
+                .bio(user.getBio())
                 .role(user.getRole())
                 .accountType(user.getAccountType())
                 .enabled(user.isEnabled())

@@ -52,6 +52,18 @@ public class CourseDetailResponse {
     @Schema(description = "The reviewer's reason when the course was rejected - shown to its trainer.")
     private final String reviewNote;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The category this course sits in, when the Boss assigned one.")
+    private final CategoryRef category;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The trainer's number, so a course page can open their public profile.")
+    private final Long trainerId;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "The trainer's display name.")
+    private final String trainerName;
+
     @Schema(description = "The chapters, smallest position first - the teaching order IS the data (Phase A).")
     private final List<ChapterCard> chapters;
 
@@ -71,6 +83,11 @@ public class CourseDetailResponse {
                 .priceVisible(priceVisible)
                 .status(course.effectiveStatus())
                 .reviewNote(course.getReviewNote())
+                .category(CategoryRef.from(course.getCategory()))
+                .trainerId(course.getTrainer() == null ? null : course.getTrainer().getId())
+                .trainerName(course.getTrainer() == null
+                        ? null
+                        : (course.getTrainer().getFirstName() + " " + course.getTrainer().getLastName()).trim())
                 .chapters(chapters)
                 .build();
     }

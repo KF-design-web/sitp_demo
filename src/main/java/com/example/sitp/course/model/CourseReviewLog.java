@@ -20,11 +20,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * One row per review decision: which reviewer signed, when, and why for a rejection. Append-only —
- * a course that is rejected, fixed and resubmitted collects one row per decision, so the log tells
- * the story the single reviewed_at column on the course cannot.
- */
 @Entity
 @Table(name = "course_review_logs")
 @Getter

@@ -1,3 +1,5 @@
+import { CategoryRef } from '../courses/courses.models';
+
 export type CourseStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface TrainerCourse {
@@ -11,6 +13,7 @@ export interface TrainerCourse {
   priceVisible: boolean;
   status: CourseStatus;
   reviewNote?: string | null;
+  category?: CategoryRef | null;
 }
 
 export interface TrainerChapter {
@@ -35,6 +38,7 @@ export interface TrainerCourseDetail {
   priceVisible: boolean;
   status: CourseStatus;
   reviewNote?: string | null;
+  category?: CategoryRef | null;
   chapters: TrainerChapter[];
 }
 
@@ -52,6 +56,7 @@ export interface ReviewCourse {
   reviewedBy?: string | null;
   trainerId: number | null;
   trainerName: string | null;
+  category?: CategoryRef | null;
 }
 
 export interface TrainerPayment {
@@ -74,6 +79,7 @@ export interface CourseFormValues {
   thumbnailUrl: string;
   targetAudience?: 'INTERN' | 'OUTSIDER';
   price?: string;
+  categoryId?: string;
 }
 
 export interface EpisodeFormValues {

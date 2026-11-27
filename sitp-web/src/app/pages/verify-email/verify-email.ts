@@ -167,9 +167,14 @@ export class VerifyEmailPage {
         sessionStorage.removeItem('sitp.guide.dismissed');
         void this.session.restore().then((state) => {
           if (state === 'authenticated') {
-            void this.router.navigateByUrl(
-              this.session.user()?.role === 'TRAINER' ? '/trainer' : '/my-learning'
-            );
+            const role = this.session.user()?.role;
+            const target =
+              role === 'BOSS' || role === 'ADMIN_ASSISTANT'
+                ? '/admin'
+                : role === 'TRAINER'
+                  ? '/trainer'
+                  : '/my-learning';
+            void this.router.navigateByUrl(target);
           }
         });
       },

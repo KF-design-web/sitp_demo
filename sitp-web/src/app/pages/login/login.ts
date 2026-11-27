@@ -147,9 +147,13 @@ export class LoginPage {
         sessionStorage.removeItem('sitp.guide.dismissed');
         const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
         const safeReturn = returnUrl && returnUrl.startsWith('/') ? returnUrl : null;
-        void this.router.navigateByUrl(
-          safeReturn ?? (res.user.role === 'TRAINER' ? '/trainer' : '/my-learning')
-        );
+        const landing =
+          res.user.role === 'TRAINER'
+            ? '/trainer'
+            : res.user.role === 'BOSS' || res.user.role === 'ADMIN_ASSISTANT'
+              ? '/admin'
+              : '/my-learning';
+        void this.router.navigateByUrl(safeReturn ?? landing);
       },
       error: (err: { status?: number; error?: { message?: string } }) => {
         this.submitting.set(false);
