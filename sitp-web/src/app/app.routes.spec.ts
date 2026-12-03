@@ -13,6 +13,7 @@ describe('R2 route map', () => {
       'categories/:slug',
       'search',
       'courses/:id',
+      'playground',
       'trainer/:id',
       'my-learning',
       'learn/:courseId/:chapterId',

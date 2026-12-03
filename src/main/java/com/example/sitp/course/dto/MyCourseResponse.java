@@ -17,7 +17,7 @@ public class MyCourseResponse {
     private final String courseTitle;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    @Schema(description = "The episode Resume opens: the first with a video, else the first episode; null when the course has none.")
+    @Schema(description = "The episode Resume opens: the first one not completed, else the first with a video, else the first episode; null when the course has none.")
     private final Long firstChapterId;
 
     @Schema(description = "Who the course is for: INTERN or OUTSIDER.")
@@ -32,4 +32,7 @@ public class MyCourseResponse {
 
     @Schema(description = "Whether the access is currently valid (not expired, not revoked).")
     private final boolean accessValid;
+
+    @Schema(description = "How much of the course is completed, 0 to 100.")
+    private final int progressPercent;
 }

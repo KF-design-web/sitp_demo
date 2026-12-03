@@ -127,6 +127,8 @@ export class SideNav {
     ];
     if (this.session.user()?.role === 'BOSS') {
       links.push({ labelKey: 'nav.categories', path: '/admin/categories' });
+      links.push({ labelKey: 'nav.performance', path: '/admin/performance' });
+      links.push({ labelKey: 'nav.certificates', path: '/admin/certificates' });
       links.push({ labelKey: 'nav.activity', path: '/admin/activity' });
     }
     links.push(

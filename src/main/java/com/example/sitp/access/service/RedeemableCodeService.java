@@ -17,6 +17,7 @@ import com.example.sitp.course.exception.CourseNotFoundException;
 import com.example.sitp.course.model.Audience;
 import com.example.sitp.course.model.Course;
 import com.example.sitp.course.repository.CourseRepository;
+import com.example.sitp.progress.service.EnrollmentService;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.model.User;
 import com.example.sitp.user.repository.UserRepository;
@@ -42,17 +43,20 @@ public class RedeemableCodeService {
     private final SecureCodeGenerator codeGenerator;
     private final UserRepository userRepository;
     private final ActivityLogger activityLogger;
+    private final EnrollmentService enrollmentService;
 
     public RedeemableCodeService(RedeemableCodeRepository codeRepository,
                                   CourseRepository courseRepository,
                                   SecureCodeGenerator codeGenerator,
                                   UserRepository userRepository,
-                                  ActivityLogger activityLogger) {
+                                  ActivityLogger activityLogger,
+                                  EnrollmentService enrollmentService) {
         this.codeRepository = codeRepository;
         this.courseRepository = courseRepository;
         this.codeGenerator = codeGenerator;
         this.userRepository = userRepository;
         this.activityLogger = activityLogger;
+        this.enrollmentService = enrollmentService;
     }
 
     @Transactional
@@ -200,6 +204,7 @@ public class RedeemableCodeService {
         code.setRedeemedAt(LocalDateTime.now());
 
         RedeemableCode saved = codeRepository.save(code);
+        enrollmentService.enrollFromCode(saved);
         activityLogger.recordAs(userId, ActivityAction.CODE_REDEEMED, ActivityTargetType.CODE,
                 saved.getId(), saved.getCode(), saved.getCourse().getTitle());
 

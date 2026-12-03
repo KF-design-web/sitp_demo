@@ -10,10 +10,12 @@ import com.example.sitp.admin.dto.AdminUserResponse;
 import com.example.sitp.admin.exception.UserHasHistoryException;
 import com.example.sitp.auth.exception.EmailAlreadyExistsException;
 import com.example.sitp.auth.exception.UsernameAlreadyExistsException;
+import com.example.sitp.certificate.repository.CertificateRepository;
 import com.example.sitp.course.repository.ChapterNoteRepository;
 import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.course.repository.CourseReviewLogRepository;
 import com.example.sitp.payment.repository.PaymentProofRepository;
+import com.example.sitp.rating.repository.CourseRatingRepository;
 import com.example.sitp.user.model.Role;
 import com.example.sitp.user.model.User;
 import com.example.sitp.user.repository.UserRepository;
@@ -37,6 +39,8 @@ public class AdminUserService {
     private final RedeemableCodeRepository codeRepository;
     private final ChapterNoteRepository noteRepository;
     private final CourseReviewLogRepository reviewLogRepository;
+    private final CertificateRepository certificateRepository;
+    private final CourseRatingRepository ratingRepository;
     private final PasswordEncoder passwordEncoder;
     private final ActivityLogger activityLogger;
 
@@ -48,6 +52,8 @@ public class AdminUserService {
                             RedeemableCodeRepository codeRepository,
                             ChapterNoteRepository noteRepository,
                             CourseReviewLogRepository reviewLogRepository,
+                            CertificateRepository certificateRepository,
+                            CourseRatingRepository ratingRepository,
                             PasswordEncoder passwordEncoder,
                             ActivityLogger activityLogger) {
         this.userRepository = userRepository;
@@ -58,6 +64,8 @@ public class AdminUserService {
         this.codeRepository = codeRepository;
         this.noteRepository = noteRepository;
         this.reviewLogRepository = reviewLogRepository;
+        this.certificateRepository = certificateRepository;
+        this.ratingRepository = ratingRepository;
         this.passwordEncoder = passwordEncoder;
         this.activityLogger = activityLogger;
     }
@@ -155,6 +163,8 @@ public class AdminUserService {
                 || codeRepository.countByClaimantId(userId) > 0
                 || codeRepository.countByRevokedById(userId) > 0
                 || noteRepository.countByUserId(userId) > 0
-                || reviewLogRepository.countByReviewerId(userId) > 0;
+                || reviewLogRepository.countByReviewerId(userId) > 0
+                || certificateRepository.countByHolderId(userId) > 0
+                || ratingRepository.countByUserId(userId) > 0;
     }
 }

@@ -11,5 +11,7 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
 
     Chapter findFirstByCourseIdOrderByPositionDesc(Long courseId);
 
+    long countByCourseId(Long courseId);
+
     void deleteByCourseId(Long courseId);
 }

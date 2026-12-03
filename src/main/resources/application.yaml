@@ -40,6 +40,7 @@ spring:
           writetimeout: 10000
 
 app:
+  public-url: ${PUBLIC_URL:http://localhost:4200}
   recaptcha:
     verify: ${RECAPTCHA_VERIFY:true}
     site-key: ${RECAPTCHA_SITE_KEY:}

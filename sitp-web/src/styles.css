@@ -33,3 +33,18 @@
     font-family: var(--font-sans);
   }
 }
+
+@media print {
+  app-header-bar,
+  app-breadcrumbs,
+  app-side-nav,
+  app-footer-bar,
+  app-toast-host,
+  .print-hidden {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+  }
+}
