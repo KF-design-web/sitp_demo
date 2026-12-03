@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import {
   LucideAngularModule,
@@ -16,6 +16,7 @@ import { LangService } from '../../core/lang.service';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { AuthService } from '../../auth/auth.service';
+import { NotificationService } from '../../notifications/notification.service';
 import { Button } from '../button/button';
 import { ConfirmModal } from '../confirm-modal/confirm-modal';
 import { Logo } from '../logo/logo';
@@ -116,10 +117,11 @@ import { Logo } from '../logo/logo';
               [title]="t('header.notifications')"
             >
               <lucide-icon [img]="Bell" [size]="19" />
-              <span
-                class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent"
-                aria-hidden="true"
-              ></span>
+              @if (unread() > 0) {
+                <span
+                  class="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-bold leading-4 text-white"
+                >{{ unread() > 99 ? '99+' : unread() }}</span>
+              }
             </a>
 
             <details class="relative" data-header-menu>
@@ -148,6 +150,12 @@ import { Logo } from '../logo/logo';
                     class="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-bg hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary"
                   >
                     {{ t('header.myLearning') }}
+                  </a>
+                  <a
+                    routerLink="/certificates"
+                    class="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-bg hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    {{ t('header.myCertificates') }}
                   </a>
                 }
                 <a
@@ -269,6 +277,12 @@ import { Logo } from '../logo/logo';
                 >
                   {{ t('header.myLearning') }}
                 </a>
+                <a
+                  routerLink="/certificates"
+                  class="rounded-lg px-3 py-2 text-muted hover:bg-bg hover:text-ink"
+                >
+                  {{ t('header.myCertificates') }}
+                </a>
               }
               <a
                 routerLink="/account/profile"
@@ -317,10 +331,13 @@ export class HeaderBar {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly document = inject(DOCUMENT);
+  private readonly notificationService = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly languages = Languages;
   readonly lang = this.langService.lang;
   readonly user = this.session.user;
+  readonly unread = this.notificationService.unread;
   readonly confirmingLogout = signal(false);
   readonly mobileOpen = signal(false);
 
@@ -333,6 +350,25 @@ export class HeaderBar {
   ];
 
   constructor() {
+    let timer: ReturnType<typeof setInterval> | null = null;
+    effect(() => {
+      const user = this.user();
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (user === null) {
+        this.unread.set(0);
+        return;
+      }
+      this.refreshUnread();
+      timer = setInterval(() => this.refreshUnread(), 60_000);
+    });
+    this.destroyRef.onDestroy(() => {
+      if (timer !== null) {
+        clearInterval(timer);
+      }
+    });
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe(() => {
@@ -372,6 +408,10 @@ export class HeaderBar {
     return Array.from(
       this.document.querySelectorAll<HTMLDetailsElement>('details[data-header-menu][open]')
     );
+  }
+
+  private refreshUnread(): void {
+    this.notificationService.refreshUnread().subscribe({ error: () => undefined });
   }
 
   t(key: string): string {

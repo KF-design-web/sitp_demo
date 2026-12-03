@@ -22,6 +22,22 @@ import {
 import { LangService } from '../../core/lang.service';
 import { ToastService } from '../../core/toast.service';
 import { MediaService } from '../../core/media.service';
+import { QuizService } from '../../quiz/quiz.service';
+import {
+  QuestionType,
+  QuizDraft,
+  QuizOptionDraft,
+  QuizQuestionDraft,
+} from '../../quiz/quiz.models';
+import { CodingService } from '../../coding/coding.service';
+import { CodingExerciseDraft, CodingLanguage } from '../../coding/coding.models';
+import { ExamService } from '../../exam/exam.service';
+import {
+  ExamDraft,
+  ExamDraftOption,
+  ExamDraftQuestion,
+  ExamQuestionType,
+} from '../../exam/exam.models';
 import { youtubeThumbnailUrl, youtubeVideoId } from '../../core/video-thumbnail';
 import { Button } from '../../ui/button/button';
 import { TextField } from '../../ui/text-field/text-field';
@@ -31,10 +47,100 @@ import { ConfirmModal } from '../../ui/confirm-modal/confirm-modal';
 import { PictureUpload } from '../../ui/picture-upload/picture-upload';
 import { VideoUpload } from '../../ui/video-upload/video-upload';
 import { StatusBadge } from '../../ui/status-badge/status-badge';
+import { TrainerResults } from '../../assessment/trainer-results';
 
 interface VideoPreview {
   kind: 'iframe' | 'video' | 'none';
   src: SafeResourceUrl | null;
+}
+
+interface QuizMeta {
+  attemptCount: number | null;
+  passCount: number | null;
+}
+
+interface ExamMeta {
+  attemptCount: number | null;
+  passCount: number | null;
+  bankSize: number;
+  drawCount: number;
+  version: number;
+}
+
+interface CodingTarget {
+  episode: TrainerChapter;
+  quiz: boolean;
+}
+
+const CODING_STARTERS: Record<CodingLanguage, string> = {
+  HTML_CSS: `<main class="card">
+  <h1>Hello from SITP</h1>
+  <p>Edit the HTML and add a style block for the CSS.</p>
+</main>`,
+  JAVASCRIPT: `const app = document.getElementById('app');
+if (app) {
+  app.textContent = 'Hello from SITP';
+}`,
+  PYTHON: `print("Hello from SITP")`,
+  JAVA: `public class Main {
+  public static void main(String[] args) {
+    System.out.println("Hello from SITP");
+  }
+}`,
+};
+
+function defaultCodingStarter(language: CodingLanguage): string {
+  return CODING_STARTERS[language];
+}
+
+function emptyCodingDraft(): CodingExerciseDraft {
+  return {
+    title: 'Coding practice',
+    prompt: '',
+    language: 'JAVASCRIPT',
+    starterCode: defaultCodingStarter('JAVASCRIPT'),
+    expectedOutput: '',
+    solutionCode: '',
+  };
+}
+
+function emptyQuizDraft(): QuizDraft {
+  return {
+    title: 'Chapter quiz',
+    passPercent: 70,
+    questions: [
+      {
+        prompt: '',
+        type: 'SINGLE_CHOICE',
+        options: [
+          { text: '', correct: true },
+          { text: '', correct: false },
+        ],
+      },
+    ],
+  };
+}
+
+function emptyExamDraft(): ExamDraft {
+  return {
+    title: 'Final exam',
+    questionCount: 30,
+    passPercent: 70,
+    timeLimitMinutes: 60,
+    maxAttempts: 2,
+    cooldownDays: 7,
+    randomise: true,
+    questions: [
+      {
+        prompt: '',
+        type: 'SINGLE_CHOICE',
+        options: [
+          { text: '', correct: true },
+          { text: '', correct: false },
+        ],
+      },
+    ],
+  };
 }
 
 @Component({
@@ -50,6 +156,7 @@ interface VideoPreview {
     PictureUpload,
     VideoUpload,
     StatusBadge,
+    TrainerResults,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
@@ -153,11 +260,18 @@ interface VideoPreview {
               <h2 class="text-sm font-semibold uppercase tracking-wide text-muted">{{ t('trainer.library') }}</h2>
               <p class="mt-1 text-xs text-muted">{{ t('trainer.libraryHint') }}</p>
             </div>
-            <button
-              type="button"
-              class="inline-flex items-center rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-dark"
-              (click)="startAdd()"
-            >+ {{ t('trainer.addEpisode') }}</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="inline-flex items-center rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
+                (click)="openExam()"
+              >{{ t('trainer.exam') }}</button>
+              <button
+                type="button"
+                class="inline-flex items-center rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-dark"
+                (click)="startAdd()"
+              >+ {{ t('trainer.addEpisode') }}</button>
+            </div>
           </div>
 
           @if (playing(); as episode) {
@@ -281,6 +395,16 @@ interface VideoPreview {
                       </td>
                       <td class="px-4 py-3">
                         <div class="flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            class="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-primary hover:text-primary"
+                            (click)="openCoding(episode, false)"
+                          >{{ t('trainer.coding') }}</button>
+                          <button
+                            type="button"
+                            class="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-primary hover:text-primary"
+                            (click)="openQuiz(episode)"
+                          >{{ t('trainer.quiz') }}</button>
                           <button
                             type="button"
                             class="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-primary hover:text-primary"
@@ -447,8 +571,555 @@ interface VideoPreview {
               </div>
             </section>
           }
+
+          @if (quizChapter(); as quizEpisode) {
+            <section #quizEditor class="mt-5 scroll-mt-24 rounded-xl border border-line bg-surface p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="truncate text-sm font-semibold text-ink">
+                    {{ t('trainer.quizFor') }} {{ quizEpisode.title }}
+                  </h3>
+                  <p class="mt-1 text-xs text-muted">{{ t('trainer.quizReopens') }}</p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <button
+                    type="button"
+                    class="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-primary hover:text-primary"
+                    (click)="openCoding(quizEpisode, true)"
+                  >{{ t('trainer.coding') }}</button>
+                  <button
+                    type="button"
+                    class="text-sm text-muted hover:text-ink"
+                    (click)="closeQuiz()"
+                  >✕</button>
+                </div>
+              </div>
+
+              @if (quizLoading()) {
+                <div class="mt-4 flex items-center gap-3 text-sm text-muted">
+                  <app-infinity-loader size="sm" [label]="t('trainer.loading')" />
+                </div>
+              } @else {
+                <div class="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+                  <label class="block">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.quizTitle') }}</span>
+                    <input
+                      type="text"
+                      maxlength="200"
+                      [value]="quizDraft().title"
+                      (input)="onQuizTitle($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                  <label class="block">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.quizPassMark') }}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      [value]="quizDraft().passPercent"
+                      (input)="onQuizPassMark($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                </div>
+
+                @if (quizMeta(); as meta) {
+                  <p class="mt-2 text-[11px] text-muted">
+                    {{ t('trainer.quizAttempts') }} {{ meta.attemptCount ?? 0 }} ·
+                    {{ t('trainer.quizPassed') }} {{ meta.passCount ?? 0 }}
+                  </p>
+                } @else if (!quizExists()) {
+                  <p class="mt-2 rounded-lg border border-dashed border-line bg-bg px-3 py-2 text-xs text-muted">
+                    {{ t('trainer.quizEmpty') }}
+                  </p>
+                }
+
+                <ol class="mt-4 space-y-3">
+                  @for (question of quizDraft().questions; track $index; let qi = $index) {
+                    <li class="rounded-xl border border-line bg-bg p-3">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                          {{ t('trainer.quizQuestion') }} {{ qi + 1 }}
+                        </span>
+                        <div class="flex items-center gap-2">
+                          <select
+                            [value]="question.type"
+                            (change)="onQuestionType(qi, $event)"
+                            class="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          >
+                            <option value="SINGLE_CHOICE">{{ t('trainer.quizSingle') }}</option>
+                            <option value="MULTIPLE_CHOICE">{{ t('trainer.quizMultiple') }}</option>
+                          </select>
+                          <button
+                            type="button"
+                            class="rounded-full border border-error/40 px-2 py-0.5 text-[11px] font-semibold text-error hover:bg-error/10"
+                            (click)="removeQuestion(qi)"
+                          >{{ t('trainer.quizRemove') }}</button>
+                        </div>
+                      </div>
+
+                      <textarea
+                        rows="2"
+                        maxlength="1000"
+                        [value]="question.prompt"
+                        [placeholder]="t('trainer.quizPrompt')"
+                        (input)="onQuestionPrompt(qi, $event)"
+                        class="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      ></textarea>
+
+                      <div class="mt-2 space-y-1.5">
+                        @for (option of question.options; track $index; let oi = $index) {
+                          <div class="flex items-center gap-2">
+                            <input
+                              [type]="question.type === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio'"
+                              [name]="'draft-quiz-' + qi"
+                              [checked]="option.correct"
+                              [attr.aria-label]="t('trainer.quizCorrect')"
+                              (change)="onOptionCorrect(qi, oi, $event)"
+                              class="shrink-0 accent-[var(--color-primary)]"
+                            />
+                            <input
+                              type="text"
+                              maxlength="500"
+                              [value]="option.text"
+                              [placeholder]="t('trainer.quizOptionText')"
+                              (input)="onOptionText(qi, oi, $event)"
+                              class="w-full rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            />
+                            <button
+                              type="button"
+                              class="shrink-0 text-xs text-muted hover:text-error disabled:opacity-40"
+                              [disabled]="question.options.length <= 2"
+                              (click)="removeOption(qi, oi)"
+                            >✕</button>
+                          </div>
+                        }
+                      </div>
+
+                      <button
+                        type="button"
+                        class="mt-2 rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-primary hover:text-primary disabled:opacity-40"
+                        [disabled]="question.options.length >= 6"
+                        (click)="addOption(qi)"
+                      >+ {{ t('trainer.quizAddOption') }}</button>
+                    </li>
+                  }
+                </ol>
+
+                @if (quizError()) {
+                  <div class="mt-3">
+                    <app-error-slip [message]="quizError()" />
+                  </div>
+                }
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                  <button
+                    type="button"
+                    class="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
+                    (click)="addQuestion()"
+                  >+ {{ t('trainer.quizAddQuestion') }}</button>
+                  <div class="flex flex-wrap items-center gap-3">
+                    @if (quizExists()) {
+                      <button
+                        type="button"
+                        class="rounded-full border border-error/40 px-3 py-1.5 text-xs font-semibold text-error hover:bg-error/10"
+                        (click)="quizDeleteAsk.set(true)"
+                      >{{ t('trainer.quizDelete') }}</button>
+                    }
+                    <button
+                      type="button"
+                      class="rounded-full px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+                      (click)="closeQuiz()"
+                    >{{ t('trainer.formCancel') }}</button>
+                    <app-button
+                      type="button"
+                      [compact]="true"
+                      [loading]="quizSaving()"
+                      [loadingLabel]="t('trainer.quizSaving')"
+                      (click)="saveQuiz()"
+                    >{{ t('trainer.quizSave') }}</app-button>
+                  </div>
+                </div>
+              }
+            </section>
+          }
+
+          @if (codingTarget(); as target) {
+            <section #codingEditor class="mt-5 scroll-mt-24 rounded-xl border border-line bg-surface p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="truncate text-sm font-semibold text-ink">
+                    {{ t('trainer.codingFor') }} {{ target.episode.title }}
+                  </h3>
+                  <p class="mt-1 text-xs text-muted">
+                    {{ target.quiz ? t('trainer.codingQuizHint') : t('trainer.codingEpisodeHint') }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="text-sm text-muted hover:text-ink"
+                  (click)="closeCoding()"
+                >✕</button>
+              </div>
+
+              @if (codingLoading()) {
+                <div class="mt-4 flex items-center gap-3 text-sm text-muted">
+                  <app-infinity-loader size="sm" [label]="t('trainer.loading')" />
+                </div>
+              } @else {
+                <div class="mt-4 grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                  <div class="space-y-4">
+                    <label class="block">
+                      <span class="text-sm font-medium text-ink">{{ t('trainer.codingTitle') }}</span>
+                      <input
+                        type="text"
+                        maxlength="200"
+                        [value]="codingDraft().title"
+                        (input)="onCodingTitle($event)"
+                        class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      />
+                    </label>
+
+                    <label class="block">
+                      <span class="text-sm font-medium text-ink">{{ t('trainer.codingLanguage') }}</span>
+                      <select
+                        [value]="codingDraft().language"
+                        (change)="onCodingLanguage($event)"
+                        class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      >
+                        @for (language of codingLanguages; track language) {
+                          <option [value]="language">{{ t('coding.language.' + language) }}</option>
+                        }
+                      </select>
+                    </label>
+
+                    <label class="block">
+                      <span class="text-sm font-medium text-ink">{{ t('trainer.codingPrompt') }}</span>
+                      <textarea
+                        rows="4"
+                        maxlength="2000"
+                        [value]="codingDraft().prompt"
+                        (input)="onCodingPrompt($event)"
+                        class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      ></textarea>
+                    </label>
+                  </div>
+
+                  <div class="space-y-4">
+                    <label class="block">
+                      <span class="text-sm font-medium text-ink">{{ t('trainer.codingStarter') }}</span>
+                      <textarea
+                        rows="8"
+                        maxlength="20000"
+                        spellcheck="false"
+                        wrap="off"
+                        [value]="codingDraft().starterCode"
+                        (input)="onCodingStarter($event)"
+                        class="mt-1 w-full resize-y rounded-lg border border-line bg-bg px-3 py-2 font-mono text-xs leading-5 text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      ></textarea>
+                    </label>
+
+                    <label class="block">
+                      <span class="text-sm font-medium text-ink">{{ t('trainer.codingExpected') }}</span>
+                      <span class="mt-1 block text-[11px] text-muted">
+                        {{ codingNeedsExpected() ? t('trainer.codingExpectedRequired') : t('trainer.codingExpectedOptional') }}
+                      </span>
+                      <textarea
+                        rows="3"
+                        maxlength="20000"
+                        spellcheck="false"
+                        [value]="codingDraft().expectedOutput"
+                        (input)="onCodingExpected($event)"
+                        class="mt-1 w-full resize-y rounded-lg border border-line bg-bg px-3 py-2 font-mono text-xs leading-5 text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      ></textarea>
+                    </label>
+
+                    <label class="block">
+                      <span class="text-sm font-medium text-ink">{{ t('trainer.codingSolution') }}</span>
+                      <span class="mt-1 block text-[11px] text-muted">{{ t('trainer.codingSolutionHint') }}</span>
+                      <textarea
+                        rows="4"
+                        maxlength="20000"
+                        spellcheck="false"
+                        wrap="off"
+                        [value]="codingDraft().solutionCode"
+                        (input)="onCodingSolution($event)"
+                        class="mt-1 w-full resize-y rounded-lg border border-line bg-bg px-3 py-2 font-mono text-xs leading-5 text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      ></textarea>
+                    </label>
+                  </div>
+                </div>
+
+                @if (!codingExists()) {
+                  <p class="mt-3 rounded-lg border border-dashed border-line bg-bg px-3 py-2 text-xs text-muted">
+                    {{ t('trainer.codingEmpty') }}
+                  </p>
+                }
+
+                @if (codingError()) {
+                  <div class="mt-3">
+                    <app-error-slip [message]="codingError()" />
+                  </div>
+                }
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                  <p class="text-[11px] text-muted">{{ t('trainer.codingReopens') }}</p>
+                  <div class="flex flex-wrap items-center gap-3">
+                    @if (codingExists()) {
+                      <button
+                        type="button"
+                        class="rounded-full border border-error/40 px-3 py-1.5 text-xs font-semibold text-error hover:bg-error/10"
+                        (click)="codingDeleteAsk.set(true)"
+                      >{{ t('trainer.codingDelete') }}</button>
+                    }
+                    <button
+                      type="button"
+                      class="rounded-full px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+                      (click)="closeCoding()"
+                    >{{ t('trainer.formCancel') }}</button>
+                    <app-button
+                      type="button"
+                      [compact]="true"
+                      [loading]="codingSaving()"
+                      [loadingLabel]="t('trainer.codingSaving')"
+                      (click)="saveCoding()"
+                    >{{ t('trainer.codingSave') }}</app-button>
+                  </div>
+                </div>
+              }
+            </section>
+          }
+
+          @if (examOpen()) {
+            <section #examEditor class="mt-5 scroll-mt-24 rounded-xl border border-line bg-surface p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="truncate text-sm font-semibold text-ink">{{ t('trainer.examTitleHeading') }}</h3>
+                  <p class="mt-1 text-xs text-muted">{{ t('trainer.examReopens') }}</p>
+                </div>
+                <button
+                  type="button"
+                  class="text-sm text-muted hover:text-ink"
+                  (click)="closeExam()"
+                >✕</button>
+              </div>
+
+              @if (examLoading()) {
+                <div class="mt-4 flex items-center gap-3 text-sm text-muted">
+                  <app-infinity-loader size="sm" [label]="t('trainer.loading')" />
+                </div>
+              } @else {
+                <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <label class="block sm:col-span-2 lg:col-span-3">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.examTitle') }}</span>
+                    <input
+                      type="text"
+                      maxlength="200"
+                      [value]="examDraft().title"
+                      (input)="onExamTitle($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                  <label class="block">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.examQuestionCount') }}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="200"
+                      [value]="examDraft().questionCount"
+                      (input)="onExamQuestionCount($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                  <label class="block">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.examPassMark') }}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      [value]="examDraft().passPercent"
+                      (input)="onExamPassMark($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                  <label class="block">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.examMinutes') }}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="600"
+                      [value]="examDraft().timeLimitMinutes"
+                      (input)="onExamTimeLimit($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                  <label class="block">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.examMaxAttempts') }}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      [value]="examDraft().maxAttempts"
+                      (input)="onExamMaxAttempts($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                  <label class="block">
+                    <span class="text-sm font-medium text-ink">{{ t('trainer.examCooldown') }}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="365"
+                      [value]="examDraft().cooldownDays"
+                      (input)="onExamCooldown($event)"
+                      class="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </label>
+                  <label class="flex items-center gap-2 pt-6 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      [checked]="examDraft().randomise"
+                      (change)="onExamRandomise($event)"
+                      class="accent-[var(--color-primary)]"
+                    />
+                    <span>{{ t('trainer.examRandomise') }}</span>
+                  </label>
+                </div>
+
+                @if (examMeta(); as meta) {
+                  <p class="mt-3 text-[11px] text-muted">
+                    {{ t('trainer.examAttempts') }} {{ meta.attemptCount ?? 0 }} ·
+                    {{ t('trainer.examPassed') }} {{ meta.passCount ?? 0 }} ·
+                    {{ t('trainer.examBank') }} {{ meta.bankSize }}/{{ meta.drawCount }} ·
+                    {{ t('trainer.examVersion') }} {{ meta.version }}
+                  </p>
+                  @if (meta.bankSize < meta.drawCount) {
+                    <p class="mt-2 rounded-lg border border-dashed border-line bg-bg px-3 py-2 text-xs text-muted">
+                      {{ examBankWarning(meta) }}
+                    </p>
+                  }
+                } @else if (!examExists()) {
+                  <p class="mt-3 rounded-lg border border-dashed border-line bg-bg px-3 py-2 text-xs text-muted">
+                    {{ t('trainer.examEmpty') }}
+                  </p>
+                }
+
+                <ol class="mt-4 space-y-3">
+                  @for (question of examDraft().questions; track $index; let qi = $index) {
+                    <li class="rounded-xl border border-line bg-bg p-3">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                          {{ t('trainer.quizQuestion') }} {{ qi + 1 }}
+                        </span>
+                        <div class="flex items-center gap-2">
+                          <select
+                            [value]="question.type"
+                            (change)="onExamQuestionType(qi, $event)"
+                            class="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          >
+                            <option value="SINGLE_CHOICE">{{ t('trainer.quizSingle') }}</option>
+                            <option value="MULTIPLE_CHOICE">{{ t('trainer.quizMultiple') }}</option>
+                          </select>
+                          <button
+                            type="button"
+                            class="rounded-full border border-error/40 px-2 py-0.5 text-[11px] font-semibold text-error hover:bg-error/10"
+                            (click)="removeExamQuestion(qi)"
+                          >{{ t('trainer.quizRemove') }}</button>
+                        </div>
+                      </div>
+
+                      <textarea
+                        rows="2"
+                        maxlength="1000"
+                        [value]="question.prompt"
+                        [placeholder]="t('trainer.quizPrompt')"
+                        (input)="onExamQuestionPrompt(qi, $event)"
+                        class="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                      ></textarea>
+
+                      <div class="mt-2 space-y-1.5">
+                        @for (option of question.options; track $index; let oi = $index) {
+                          <div class="flex items-center gap-2">
+                            <input
+                              [type]="question.type === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio'"
+                              [name]="'draft-exam-' + qi"
+                              [checked]="option.correct"
+                              [attr.aria-label]="t('trainer.quizCorrect')"
+                              (change)="onExamOptionCorrect(qi, oi, $event)"
+                              class="shrink-0 accent-[var(--color-primary)]"
+                            />
+                            <input
+                              type="text"
+                              maxlength="500"
+                              [value]="option.text"
+                              [placeholder]="t('trainer.quizOptionText')"
+                              (input)="onExamOptionText(qi, oi, $event)"
+                              class="w-full rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            />
+                            <button
+                              type="button"
+                              class="shrink-0 text-xs text-muted hover:text-error disabled:opacity-40"
+                              [disabled]="question.options.length <= 2"
+                              (click)="removeExamOption(qi, oi)"
+                            >✕</button>
+                          </div>
+                        }
+                      </div>
+
+                      <button
+                        type="button"
+                        class="mt-2 rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-primary hover:text-primary disabled:opacity-40"
+                        [disabled]="question.options.length >= 6"
+                        (click)="addExamOption(qi)"
+                      >+ {{ t('trainer.quizAddOption') }}</button>
+                    </li>
+                  }
+                </ol>
+
+                @if (examError()) {
+                  <div class="mt-3">
+                    <app-error-slip [message]="examError()" />
+                  </div>
+                }
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                  <button
+                    type="button"
+                    class="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
+                    (click)="addExamQuestion()"
+                  >+ {{ t('trainer.quizAddQuestion') }}</button>
+                  <div class="flex flex-wrap items-center gap-3">
+                    @if (examExists()) {
+                      <button
+                        type="button"
+                        class="rounded-full border border-error/40 px-3 py-1.5 text-xs font-semibold text-error hover:bg-error/10"
+                        (click)="examDeleteAsk.set(true)"
+                      >{{ t('trainer.examDelete') }}</button>
+                    }
+                    <button
+                      type="button"
+                      class="rounded-full px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+                      (click)="closeExam()"
+                    >{{ t('trainer.formCancel') }}</button>
+                    <app-button
+                      type="button"
+                      [compact]="true"
+                      [loading]="examSaving()"
+                      [loadingLabel]="t('trainer.examSaving')"
+                      (click)="saveExam()"
+                    >{{ t('trainer.examSave') }}</app-button>
+                  </div>
+                </div>
+              }
+            </section>
+          }
         </section>
       }
+
+      <section class="mt-6">
+        <app-trainer-results [courseId]="courseId()" />
+      </section>
     </section>
 
     @if (deleteAsk()) {
@@ -461,6 +1132,39 @@ interface VideoPreview {
         (cancel)="deleteAsk.set(null)"
       />
     }
+
+    @if (quizDeleteAsk()) {
+      <app-confirm-modal
+        [title]="t('trainer.quizDeleteTitle')"
+        [text]="t('trainer.quizDeleteText')"
+        [confirmLabel]="t('trainer.quizDelete')"
+        [cancelLabel]="t('logout-confirm.cancel')"
+        (confirm)="confirmDeleteQuiz()"
+        (cancel)="quizDeleteAsk.set(false)"
+      />
+    }
+
+    @if (codingDeleteAsk()) {
+      <app-confirm-modal
+        [title]="t('trainer.codingDeleteTitle')"
+        [text]="t('trainer.codingDeleteText')"
+        [confirmLabel]="t('trainer.codingDelete')"
+        [cancelLabel]="t('logout-confirm.cancel')"
+        (confirm)="confirmDeleteCoding()"
+        (cancel)="codingDeleteAsk.set(false)"
+      />
+    }
+
+    @if (examDeleteAsk()) {
+      <app-confirm-modal
+        [title]="t('trainer.examDeleteTitle')"
+        [text]="t('trainer.examDeleteText')"
+        [confirmLabel]="t('trainer.examDelete')"
+        [cancelLabel]="t('logout-confirm.cancel')"
+        (confirm)="confirmDeleteExam()"
+        (cancel)="examDeleteAsk.set(false)"
+      />
+    }
   `,
 })
 export class TrainerCoursePage {
@@ -470,6 +1174,9 @@ export class TrainerCoursePage {
   private toast = inject(ToastService);
   private lang = inject(LangService);
   private media = inject(MediaService);
+  private quizService = inject(QuizService);
+  private codingService = inject(CodingService);
+  private examService = inject(ExamService);
   private fb = inject(NonNullableFormBuilder);
   private sanitizer = inject(DomSanitizer);
 
@@ -494,7 +1201,40 @@ export class TrainerCoursePage {
   readonly isFullscreen = signal(false);
   readonly failedCovers = signal<ReadonlySet<number>>(new Set());
 
+  readonly quizChapter = signal<TrainerChapter | null>(null);
+  readonly quizLoading = signal(false);
+  readonly quizSaving = signal(false);
+  readonly quizError = signal('');
+  readonly quizExists = signal(false);
+  readonly quizMeta = signal<QuizMeta | null>(null);
+  readonly quizDraft = signal<QuizDraft>(emptyQuizDraft());
+  readonly quizDeleteAsk = signal(false);
+
+  readonly codingTarget = signal<CodingTarget | null>(null);
+  readonly codingLoading = signal(false);
+  readonly codingSaving = signal(false);
+  readonly codingError = signal('');
+  readonly codingExists = signal(false);
+  readonly codingDraft = signal<CodingExerciseDraft>(emptyCodingDraft());
+  readonly codingDeleteAsk = signal(false);
+  readonly codingLanguages: CodingLanguage[] = ['HTML_CSS', 'JAVASCRIPT', 'PYTHON', 'JAVA'];
+  readonly examOpen = signal(false);
+  readonly examLoading = signal(false);
+  readonly examSaving = signal(false);
+  readonly examError = signal('');
+  readonly examExists = signal(false);
+  readonly examMeta = signal<ExamMeta | null>(null);
+  readonly examDraft = signal<ExamDraft>(emptyExamDraft());
+  readonly examDeleteAsk = signal(false);
+  readonly codingNeedsExpected = computed(() => {
+    const language = this.codingDraft().language;
+    return language === 'PYTHON' || language === 'JAVA';
+  });
+
   private readonly editorRef = viewChild<ElementRef<HTMLElement>>('editor');
+  private readonly quizEditorRef = viewChild<ElementRef<HTMLElement>>('quizEditor');
+  private readonly codingEditorRef = viewChild<ElementRef<HTMLElement>>('codingEditor');
+  private readonly examEditorRef = viewChild<ElementRef<HTMLElement>>('examEditor');
   private readonly playerRef = viewChild<ElementRef<HTMLElement>>('player');
   private readonly playerShell = viewChild<ElementRef<HTMLElement>>('playerShell');
   private readonly previewVideo = viewChild<ElementRef<HTMLVideoElement>>('previewVideo');
@@ -619,6 +1359,9 @@ export class TrainerCoursePage {
       this.playerLoading.set(false);
       this.closePlayer();
       this.closeEditor();
+      this.closeQuiz();
+      this.closeCoding();
+      this.closeExam();
     }
     this.trainer.courseDetail(id).subscribe({
       next: (course) => {
@@ -815,6 +1558,12 @@ export class TrainerCoursePage {
     if (this.playing()?.id === episode.id) {
       this.closePlayer();
     }
+    if (this.quizChapter()?.id === episode.id) {
+      this.closeQuiz();
+    }
+    if (this.codingTarget()?.episode.id === episode.id) {
+      this.closeCoding();
+    }
     this.trainer.deleteEpisode(episode.id).subscribe({
       next: () => {
         this.toast.success(this.t('toast.episodeDeleted'));
@@ -822,6 +1571,753 @@ export class TrainerCoursePage {
       },
       error: () => this.errorMessage.set(this.t('error.fallback')),
     });
+  }
+
+  openQuiz(episode: TrainerChapter): void {
+    this.quizChapter.set(episode);
+    this.quizError.set('');
+    this.quizDeleteAsk.set(false);
+    this.quizLoading.set(true);
+    this.quizExists.set(false);
+    this.quizMeta.set(null);
+    this.quizDraft.set(emptyQuizDraft());
+    this.scrollTo(this.quizEditorRef);
+    this.loadQuizDraft(episode);
+  }
+
+  closeQuiz(): void {
+    this.quizChapter.set(null);
+    this.quizError.set('');
+    this.quizDeleteAsk.set(false);
+    this.quizLoading.set(false);
+  }
+
+  onQuizTitle(event: Event): void {
+    this.patchDraft({ title: (event.target as HTMLInputElement).value });
+  }
+
+  onQuizPassMark(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.patchDraft({ passPercent: Number.isFinite(value) ? value : 0 });
+  }
+
+  onQuestionPrompt(index: number, event: Event): void {
+    this.patchQuestion(index, { prompt: (event.target as HTMLTextAreaElement).value });
+  }
+
+  onQuestionType(index: number, event: Event): void {
+    const question = this.quizDraft().questions[index];
+    if (!question) {
+      return;
+    }
+    const type = (event.target as HTMLSelectElement).value as QuestionType;
+    if (type !== 'SINGLE_CHOICE') {
+      this.patchQuestion(index, { type });
+      return;
+    }
+    const kept = question.options.findIndex((option) => option.correct);
+    const single = kept === -1 ? 0 : kept;
+    this.patchQuestion(index, {
+      type,
+      options: question.options.map((option, position) => ({
+        ...option,
+        correct: position === single,
+      })),
+    });
+  }
+
+  onOptionText(questionIndex: number, optionIndex: number, event: Event): void {
+    this.patchOption(questionIndex, optionIndex, {
+      text: (event.target as HTMLInputElement).value,
+    });
+  }
+
+  onOptionCorrect(questionIndex: number, optionIndex: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    const question = this.quizDraft().questions[questionIndex];
+    if (!question) {
+      return;
+    }
+    if (question.type !== 'SINGLE_CHOICE') {
+      this.patchOption(questionIndex, optionIndex, { correct: checked });
+      return;
+    }
+    this.patchQuestion(questionIndex, {
+      options: question.options.map((option, position) => ({
+        ...option,
+        correct: position === optionIndex ? checked : false,
+      })),
+    });
+  }
+
+  addQuestion(): void {
+    this.patchDraft({
+      questions: [
+        ...this.quizDraft().questions,
+        {
+          prompt: '',
+          type: 'SINGLE_CHOICE',
+          options: [
+            { text: '', correct: true },
+            { text: '', correct: false },
+          ],
+        },
+      ],
+    });
+  }
+
+  removeQuestion(index: number): void {
+    this.patchDraft({
+      questions: this.quizDraft().questions.filter((_, position) => position !== index),
+    });
+  }
+
+  addOption(questionIndex: number): void {
+    const question = this.quizDraft().questions[questionIndex];
+    if (!question || question.options.length >= 6) {
+      return;
+    }
+    this.patchQuestion(questionIndex, {
+      options: [...question.options, { text: '', correct: false }],
+    });
+  }
+
+  removeOption(questionIndex: number, optionIndex: number): void {
+    const question = this.quizDraft().questions[questionIndex];
+    if (!question || question.options.length <= 2) {
+      return;
+    }
+    this.patchQuestion(questionIndex, {
+      options: question.options.filter((_, position) => position !== optionIndex),
+    });
+  }
+
+  saveQuiz(): void {
+    const chapter = this.quizChapter();
+    if (!chapter) {
+      return;
+    }
+    const draft = this.quizDraft();
+    const problem = this.validateQuiz(draft);
+    if (problem) {
+      this.quizError.set(problem);
+      return;
+    }
+
+    this.quizError.set('');
+    this.quizSaving.set(true);
+    this.quizService.save(chapter.id, {
+      ...draft,
+      title: draft.title.trim() || 'Chapter quiz',
+    }).subscribe({
+      next: () => {
+        this.quizSaving.set(false);
+        this.quizExists.set(true);
+        this.toast.success(this.t('trainer.quizSaved'));
+        this.loadQuizDraft(chapter);
+        this.loadAll();
+      },
+      error: (err) => {
+        this.quizSaving.set(false);
+        this.quizError.set(this.lang.tApiError(err?.error?.message));
+      },
+    });
+  }
+
+  confirmDeleteQuiz(): void {
+    const chapter = this.quizChapter();
+    if (!chapter) {
+      return;
+    }
+    if (this.codingTarget()?.quiz && this.codingTarget()?.episode.id === chapter.id) {
+      this.closeCoding();
+    }
+    this.quizDeleteAsk.set(false);
+    this.quizService.remove(chapter.id).subscribe({
+      next: () => {
+        this.toast.success(this.t('trainer.quizDeleted'));
+        this.closeQuiz();
+        this.loadAll();
+      },
+      error: (err) => this.quizError.set(this.lang.tApiError(err?.error?.message)),
+    });
+  }
+
+  examBankWarning(meta: ExamMeta): string {
+    return this.t('trainer.examNeedBank')
+      .replace('{count}', String(meta.bankSize))
+      .replace('{draw}', String(meta.drawCount));
+  }
+
+  openExam(): void {
+    this.examOpen.set(true);
+    this.examError.set('');
+    this.examDeleteAsk.set(false);
+    this.examLoading.set(true);
+    this.examExists.set(false);
+    this.examMeta.set(null);
+    this.examDraft.set(emptyExamDraft());
+    this.scrollTo(this.examEditorRef);
+    this.loadExamDraft();
+  }
+
+  closeExam(): void {
+    this.examOpen.set(false);
+    this.examError.set('');
+    this.examDeleteAsk.set(false);
+    this.examLoading.set(false);
+  }
+
+  onExamTitle(event: Event): void {
+    this.patchExamDraft({ title: (event.target as HTMLInputElement).value });
+  }
+
+  onExamQuestionCount(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.patchExamDraft({ questionCount: Number.isFinite(value) ? value : 0 });
+  }
+
+  onExamPassMark(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.patchExamDraft({ passPercent: Number.isFinite(value) ? value : 0 });
+  }
+
+  onExamTimeLimit(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.patchExamDraft({ timeLimitMinutes: Number.isFinite(value) ? value : 0 });
+  }
+
+  onExamMaxAttempts(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.patchExamDraft({ maxAttempts: Number.isFinite(value) ? value : 0 });
+  }
+
+  onExamCooldown(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.patchExamDraft({ cooldownDays: Number.isFinite(value) ? value : 0 });
+  }
+
+  onExamRandomise(event: Event): void {
+    this.patchExamDraft({ randomise: (event.target as HTMLInputElement).checked });
+  }
+
+  onExamQuestionPrompt(index: number, event: Event): void {
+    this.patchExamQuestion(index, { prompt: (event.target as HTMLTextAreaElement).value });
+  }
+
+  onExamQuestionType(index: number, event: Event): void {
+    const question = this.examDraft().questions[index];
+    if (!question) {
+      return;
+    }
+    const type = (event.target as HTMLSelectElement).value as ExamQuestionType;
+    if (type !== 'SINGLE_CHOICE') {
+      this.patchExamQuestion(index, { type });
+      return;
+    }
+    const kept = question.options.findIndex((option) => option.correct);
+    const single = kept === -1 ? 0 : kept;
+    this.patchExamQuestion(index, {
+      type,
+      options: question.options.map((option, position) => ({
+        ...option,
+        correct: position === single,
+      })),
+    });
+  }
+
+  onExamOptionText(questionIndex: number, optionIndex: number, event: Event): void {
+    this.patchExamOption(questionIndex, optionIndex, {
+      text: (event.target as HTMLInputElement).value,
+    });
+  }
+
+  onExamOptionCorrect(questionIndex: number, optionIndex: number, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    const question = this.examDraft().questions[questionIndex];
+    if (!question) {
+      return;
+    }
+    if (question.type !== 'SINGLE_CHOICE') {
+      this.patchExamOption(questionIndex, optionIndex, { correct: checked });
+      return;
+    }
+    this.patchExamQuestion(questionIndex, {
+      options: question.options.map((option, position) => ({
+        ...option,
+        correct: position === optionIndex ? checked : false,
+      })),
+    });
+  }
+
+  addExamQuestion(): void {
+    this.patchExamDraft({
+      questions: [
+        ...this.examDraft().questions,
+        {
+          prompt: '',
+          type: 'SINGLE_CHOICE',
+          options: [
+            { text: '', correct: true },
+            { text: '', correct: false },
+          ],
+        },
+      ],
+    });
+  }
+
+  removeExamQuestion(index: number): void {
+    this.patchExamDraft({
+      questions: this.examDraft().questions.filter((_, position) => position !== index),
+    });
+  }
+
+  addExamOption(questionIndex: number): void {
+    const question = this.examDraft().questions[questionIndex];
+    if (!question || question.options.length >= 6) {
+      return;
+    }
+    this.patchExamQuestion(questionIndex, {
+      options: [...question.options, { text: '', correct: false }],
+    });
+  }
+
+  removeExamOption(questionIndex: number, optionIndex: number): void {
+    const question = this.examDraft().questions[questionIndex];
+    if (!question || question.options.length <= 2) {
+      return;
+    }
+    this.patchExamQuestion(questionIndex, {
+      options: question.options.filter((_, position) => position !== optionIndex),
+    });
+  }
+
+  saveExam(): void {
+    const draft = this.examDraft();
+    const problem = this.validateExam(draft);
+    if (problem) {
+      this.examError.set(problem);
+      return;
+    }
+
+    this.examError.set('');
+    this.examSaving.set(true);
+    this.examService.save(this.courseId(), {
+      ...draft,
+      title: draft.title.trim() || 'Final exam',
+    }).subscribe({
+      next: () => {
+        this.examSaving.set(false);
+        this.examExists.set(true);
+        this.toast.success(this.t('trainer.examSaved'));
+        this.loadExamDraft();
+        this.loadAll();
+      },
+      error: (err) => {
+        this.examSaving.set(false);
+        this.examError.set(this.lang.tApiError(err?.error?.message));
+      },
+    });
+  }
+
+  confirmDeleteExam(): void {
+    this.examDeleteAsk.set(false);
+    this.examService.remove(this.courseId()).subscribe({
+      next: () => {
+        this.toast.success(this.t('trainer.examDeleted'));
+        this.closeExam();
+        this.loadAll();
+      },
+      error: (err) => this.examError.set(this.lang.tApiError(err?.error?.message)),
+    });
+  }
+
+  openCoding(episode: TrainerChapter, quiz: boolean): void {
+    const target: CodingTarget = { episode, quiz };
+    this.codingTarget.set(target);
+    this.codingLoading.set(true);
+    this.codingSaving.set(false);
+    this.codingError.set('');
+    this.codingExists.set(false);
+    this.codingDeleteAsk.set(false);
+    this.codingDraft.set(emptyCodingDraft());
+    this.scrollTo(this.codingEditorRef);
+    this.loadCodingDraft(target);
+  }
+
+  closeCoding(): void {
+    this.codingTarget.set(null);
+    this.codingLoading.set(false);
+    this.codingSaving.set(false);
+    this.codingError.set('');
+    this.codingExists.set(false);
+    this.codingDeleteAsk.set(false);
+  }
+
+  onCodingTitle(event: Event): void {
+    this.patchCodingDraft({ title: (event.target as HTMLInputElement).value });
+  }
+
+  onCodingPrompt(event: Event): void {
+    this.patchCodingDraft({ prompt: (event.target as HTMLTextAreaElement).value });
+  }
+
+  onCodingStarter(event: Event): void {
+    this.patchCodingDraft({ starterCode: (event.target as HTMLTextAreaElement).value });
+  }
+
+  onCodingExpected(event: Event): void {
+    this.patchCodingDraft({ expectedOutput: (event.target as HTMLTextAreaElement).value });
+  }
+
+  onCodingSolution(event: Event): void {
+    this.patchCodingDraft({ solutionCode: (event.target as HTMLTextAreaElement).value });
+  }
+
+  onCodingLanguage(event: Event): void {
+    const next = (event.target as HTMLSelectElement).value as CodingLanguage;
+    if (!this.codingLanguages.includes(next)) {
+      return;
+    }
+    const draft = this.codingDraft();
+    const previousDefault = defaultCodingStarter(draft.language);
+    const starterCode = draft.starterCode.trim() === '' || draft.starterCode === previousDefault
+      ? defaultCodingStarter(next)
+      : draft.starterCode;
+    this.patchCodingDraft({ language: next, starterCode });
+  }
+
+  saveCoding(): void {
+    const target = this.codingTarget();
+    if (!target) {
+      return;
+    }
+    const draft = this.codingDraft();
+    const problem = this.validateCoding(draft);
+    if (problem) {
+      this.codingError.set(problem);
+      return;
+    }
+
+    this.codingError.set('');
+    this.codingSaving.set(true);
+    const request = target.quiz
+      ? this.codingService.saveQuiz(target.episode.id, draft)
+      : this.codingService.saveChapter(target.episode.id, draft);
+    request.subscribe({
+      next: (exercise) => {
+        if (this.codingTarget() === target) {
+          this.codingExists.set(true);
+          this.codingDraft.set({
+            title: exercise.title,
+            prompt: exercise.prompt,
+            language: exercise.language,
+            starterCode: exercise.starterCode,
+            expectedOutput: exercise.expectedOutput ?? '',
+            solutionCode: exercise.solutionCode ?? '',
+          });
+        }
+        this.codingSaving.set(false);
+        this.toast.success(this.t('trainer.codingSaved'));
+        this.loadAll();
+      },
+      error: (err) => {
+        this.codingSaving.set(false);
+        this.codingError.set(this.lang.tApiError(err?.error?.message));
+      },
+    });
+  }
+
+  confirmDeleteCoding(): void {
+    const target = this.codingTarget();
+    if (!target) {
+      return;
+    }
+    this.codingDeleteAsk.set(false);
+    this.codingSaving.set(true);
+    const request = target.quiz
+      ? this.codingService.removeQuiz(target.episode.id)
+      : this.codingService.removeChapter(target.episode.id);
+    request.subscribe({
+      next: () => {
+        this.codingSaving.set(false);
+        this.toast.success(this.t('trainer.codingDeleted'));
+        this.closeCoding();
+        this.loadAll();
+      },
+      error: (err) => {
+        this.codingSaving.set(false);
+        this.codingError.set(this.lang.tApiError(err?.error?.message));
+      },
+    });
+  }
+
+  private loadCodingDraft(target: CodingTarget): void {
+    const request = target.quiz
+      ? this.codingService.trainerQuiz(target.episode.id)
+      : this.codingService.trainerChapter(target.episode.id);
+    request.subscribe({
+      next: (exercise) => {
+        if (this.codingTarget() !== target) {
+          return;
+        }
+        this.codingExists.set(true);
+        this.codingDraft.set({
+          title: exercise.title,
+          prompt: exercise.prompt,
+          language: exercise.language,
+          starterCode: exercise.starterCode,
+          expectedOutput: exercise.expectedOutput ?? '',
+          solutionCode: exercise.solutionCode ?? '',
+        });
+        this.codingLoading.set(false);
+      },
+      error: (err) => {
+        if (this.codingTarget() !== target) {
+          return;
+        }
+        this.codingLoading.set(false);
+        if (err?.status !== 404) {
+          this.codingError.set(this.lang.tApiError(err?.error?.message));
+        }
+      },
+    });
+  }
+
+  private validateCoding(draft: CodingExerciseDraft): string {
+    if (!draft.prompt.trim()) {
+      return this.t('trainer.codingNeedPrompt');
+    }
+    if (!draft.starterCode.trim()) {
+      return this.t('trainer.codingNeedStarter');
+    }
+    if ((draft.language === 'PYTHON' || draft.language === 'JAVA')
+        && !draft.expectedOutput.trim()) {
+      return this.t('trainer.codingNeedExpected');
+    }
+    return '';
+  }
+
+  private patchCodingDraft(patch: Partial<CodingExerciseDraft>): void {
+    this.codingDraft.update((draft) => ({ ...draft, ...patch }));
+  }
+
+  private loadExamDraft(): void {
+    this.examService.trainerExam(this.courseId()).subscribe({
+      next: (bank) => {
+        if (!this.examOpen()) {
+          return;
+        }
+        this.examExists.set(true);
+        this.examMeta.set({
+          attemptCount: bank.attemptCount,
+          passCount: bank.passCount,
+          bankSize: bank.questions.length,
+          drawCount: bank.questionCount,
+          version: bank.version,
+        });
+        this.examDraft.set({
+          title: bank.title,
+          questionCount: bank.questionCount,
+          passPercent: bank.passPercent,
+          timeLimitMinutes: bank.timeLimitMinutes,
+          maxAttempts: bank.maxAttempts,
+          cooldownDays: bank.cooldownDays,
+          randomise: bank.randomise,
+          questions: bank.questions.map((question) => ({
+            prompt: question.prompt,
+            type: question.type,
+            options: question.options.map((option) => ({
+              text: option.text,
+              correct: option.correct === true,
+            })),
+          })),
+        });
+        this.examLoading.set(false);
+      },
+      error: (err) => {
+        if (!this.examOpen()) {
+          return;
+        }
+        this.examLoading.set(false);
+        if (err?.status !== 404) {
+          this.examError.set(this.lang.tApiError(err?.error?.message));
+        }
+      },
+    });
+  }
+
+  private validateExam(draft: ExamDraft): string {
+    if (draft.questions.length === 0) {
+      return this.t('trainer.examNeedQuestion');
+    }
+    if (!Number.isInteger(draft.questionCount) || draft.questionCount < 1 || draft.questionCount > 200) {
+      return this.t('trainer.examQuestionCountError');
+    }
+    if (!Number.isInteger(draft.passPercent) || draft.passPercent < 1 || draft.passPercent > 100) {
+      return this.t('trainer.quizPassMarkError');
+    }
+    if (!Number.isInteger(draft.timeLimitMinutes)
+        || draft.timeLimitMinutes < 1
+        || draft.timeLimitMinutes > 600) {
+      return this.t('trainer.examTimeError');
+    }
+    if (!Number.isInteger(draft.maxAttempts) || draft.maxAttempts < 1 || draft.maxAttempts > 10) {
+      return this.t('trainer.examAttemptsError');
+    }
+    if (!Number.isInteger(draft.cooldownDays) || draft.cooldownDays < 0 || draft.cooldownDays > 365) {
+      return this.t('trainer.examCooldownError');
+    }
+    for (const question of draft.questions) {
+      if (!question.prompt.trim()) {
+        return this.t('trainer.quizNeedPrompt');
+      }
+      if (question.options.length < 2) {
+        return this.t('trainer.quizNeedOptions');
+      }
+      if (question.options.some((option) => !option.text.trim())) {
+        return this.t('trainer.quizNeedOptionText');
+      }
+      const correct = question.options.filter((option) => option.correct).length;
+      if (question.type === 'SINGLE_CHOICE' && correct !== 1) {
+        return this.t('trainer.quizSingleNeedsOne');
+      }
+      if (question.type === 'MULTIPLE_CHOICE' && correct < 2) {
+        return this.t('trainer.quizMultipleNeedsTwo');
+      }
+    }
+    return '';
+  }
+
+  private patchExamDraft(patch: Partial<ExamDraft>): void {
+    this.examDraft.update((draft) => ({ ...draft, ...patch }));
+  }
+
+  private patchExamQuestion(index: number, patch: Partial<ExamDraftQuestion>): void {
+    this.examDraft.update((draft) => ({
+      ...draft,
+      questions: draft.questions.map((question, position) =>
+        position === index ? { ...question, ...patch } : question,
+      ),
+    }));
+  }
+
+  private patchExamOption(
+    questionIndex: number,
+    optionIndex: number,
+    patch: Partial<ExamDraftOption>,
+  ): void {
+    this.examDraft.update((draft) => ({
+      ...draft,
+      questions: draft.questions.map((question, questionPosition) =>
+        questionPosition === questionIndex
+          ? {
+              ...question,
+              options: question.options.map((option, optionPosition) =>
+                optionPosition === optionIndex ? { ...option, ...patch } : option,
+              ),
+            }
+          : question,
+      ),
+    }));
+  }
+
+  private loadQuizDraft(chapter: TrainerChapter): void {
+    this.quizService.trainerQuiz(chapter.id).subscribe({
+      next: (quiz) => {
+        if (this.quizChapter()?.id !== chapter.id) {
+          return;
+        }
+        this.quizExists.set(true);
+        this.quizMeta.set({
+          attemptCount: quiz.attemptCount,
+          passCount: quiz.passCount,
+        });
+        this.quizDraft.set({
+          title: quiz.title,
+          passPercent: quiz.passPercent,
+          questions: quiz.questions.map((question) => ({
+            prompt: question.prompt,
+            type: question.type,
+            options: question.options.map((option) => ({
+              text: option.text,
+              correct: option.correct === true,
+            })),
+          })),
+        });
+        this.quizLoading.set(false);
+      },
+      error: (err) => {
+        if (this.quizChapter()?.id !== chapter.id) {
+          return;
+        }
+        this.quizLoading.set(false);
+        if (err?.status !== 404) {
+          this.quizError.set(this.lang.tApiError(err?.error?.message));
+        }
+      },
+    });
+  }
+
+  private validateQuiz(draft: QuizDraft): string {
+    if (draft.questions.length === 0) {
+      return this.t('trainer.quizNeedQuestion');
+    }
+    if (!Number.isInteger(draft.passPercent) || draft.passPercent < 1 || draft.passPercent > 100) {
+      return this.t('trainer.quizPassMarkError');
+    }
+    for (const question of draft.questions) {
+      if (!question.prompt.trim()) {
+        return this.t('trainer.quizNeedPrompt');
+      }
+      if (question.options.length < 2) {
+        return this.t('trainer.quizNeedOptions');
+      }
+      if (question.options.some((option) => !option.text.trim())) {
+        return this.t('trainer.quizNeedOptionText');
+      }
+      const correct = question.options.filter((option) => option.correct).length;
+      if (question.type === 'SINGLE_CHOICE' && correct !== 1) {
+        return this.t('trainer.quizSingleNeedsOne');
+      }
+      if (question.type === 'MULTIPLE_CHOICE' && correct < 2) {
+        return this.t('trainer.quizMultipleNeedsTwo');
+      }
+    }
+    return '';
+  }
+
+  private patchDraft(patch: Partial<QuizDraft>): void {
+    this.quizDraft.update((draft) => ({ ...draft, ...patch }));
+  }
+
+  private patchQuestion(index: number, patch: Partial<QuizQuestionDraft>): void {
+    this.quizDraft.update((draft) => ({
+      ...draft,
+      questions: draft.questions.map((question, position) =>
+        position === index ? { ...question, ...patch } : question,
+      ),
+    }));
+  }
+
+  private patchOption(
+    questionIndex: number,
+    optionIndex: number,
+    patch: Partial<QuizOptionDraft>,
+  ): void {
+    this.quizDraft.update((draft) => ({
+      ...draft,
+      questions: draft.questions.map((question, questionPosition) =>
+        questionPosition === questionIndex
+          ? {
+              ...question,
+              options: question.options.map((option, optionPosition) =>
+                optionPosition === optionIndex ? { ...option, ...patch } : option,
+              ),
+            }
+          : question,
+      ),
+    }));
   }
 
   resubmit(): void {

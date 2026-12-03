@@ -25,6 +25,7 @@ export interface MyCourseResponse {
   codeStatus: string;
   accessUntil: string | null;
   accessValid: boolean;
+  progressPercent: number;
 }
 
 export interface AuthResponse {

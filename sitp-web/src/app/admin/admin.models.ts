@@ -189,3 +189,99 @@ export interface NewAdminUser {
   accountType: string;
   enabled?: boolean;
 }
+
+export interface CertificateSettings {
+  institutionLine: string;
+  certificateTitle: string;
+  signatoryName: string;
+  signatoryTitle: string;
+  footerNote: string | null;
+  signatureUrl: string | null;
+  logoUrl: string | null;
+  logoMode: string;
+  ready: boolean;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}
+
+export interface CertificateRow {
+  id: number;
+  serial: string;
+  holderName: string;
+  holderEmail: string;
+  courseTitle: string;
+  issuedAt: string;
+  issuedByName: string | null;
+  issuedByOverride: boolean;
+  overrideReason: string | null;
+}
+
+export interface AdminCourseResultSummary {
+  courseId: number;
+  courseTitle: string;
+  trainerName: string | null;
+  chaptersTotal: number;
+  chaptersCompleted: number;
+  chaptersComplete: boolean;
+  quizAveragePercent: number | null;
+  examBestPercent: number | null;
+  finalGradePercent: number | null;
+  passed: boolean;
+  eligible: boolean;
+  eligibilityReason: string;
+  certificateIssued: boolean;
+  certificateSerial: string | null;
+  certificateOverride: boolean;
+}
+
+export interface AdminStudentPerformance {
+  id: number;
+  name: string;
+  email: string;
+  accountType: string;
+  courses: number;
+  completedChapters: number;
+  totalChapters: number;
+  progressPercent: number;
+  certificates: number;
+  chaptersComplete: boolean;
+  testsPassed: boolean | null;
+  grade: number | null;
+  eligibility: boolean;
+  eligibilityReason: string;
+  certificateIssued: boolean;
+  certificateEligible: boolean;
+  certificateStatus: string;
+  lastActivityAt: string | null;
+  results: AdminCourseResultSummary[];
+}
+
+export interface AdminTrainerPerformance {
+  id: number;
+  name: string;
+  email: string;
+  courses: number;
+  approvedCourses: number;
+  learners: number;
+  averageRating: number;
+  ratingCount: number;
+}
+
+export interface AdminPerformance {
+  generatedAt: string;
+  assessment: {
+    quizWeightPercent: number;
+    examWeightPercent: number;
+    passGradePercent: number;
+    examPassPercent: number;
+    examQuestionCount: number;
+    examMaxAttempts: number;
+    examCooldownDays: number;
+    examTimeLimitMinutes: number;
+    certificateThresholdPercent: number;
+    updatedAt: string | null;
+    updatedByName: string | null;
+  };
+  students: AdminStudentPerformance[];
+  trainers: AdminTrainerPerformance[];
+}

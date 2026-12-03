@@ -12,6 +12,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CourseService } from '../../courses/courses.service';
 import { ChapterSummary, CourseDetail, CategoryRef } from '../../courses/courses.models';
+import { CourseRatingService, CourseRatingSummary } from '../../courses/course-rating.service';
 import { formatXaf } from '../../courses/format-xaf';
 import { youtubeThumbnailUrl } from '../../core/video-thumbnail';
 import { parseVideoEmbed } from '../../core/video-embed';
@@ -261,6 +262,59 @@ interface PlayerEmbed {
           }
         </div>
 
+        <section class="mt-6 rounded-xl border border-line bg-surface p-4 shadow-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-ink">{{ t('rating.heading') }}</h2>
+              <p class="mt-1 text-xs text-muted">
+                @if (rating(); as summary) {
+                  @if (summary.count > 0) {
+                    <span class="font-semibold text-ink">{{ summary.average.toFixed(1) }}</span>
+                    / 5 · {{ summary.count }}
+                    {{ summary.count === 1 ? t('rating.one') : t('rating.many') }}
+                  } @else {
+                    {{ t('rating.none') }}
+                  }
+                } @else {
+                  {{ t('rating.loading') }}
+                }
+              </p>
+            </div>
+            <div class="flex items-center gap-1" role="group" [attr.aria-label]="t('rating.heading')">
+              @for (star of [1, 2, 3, 4, 5]; track star) {
+                <button
+                  type="button"
+                  class="rounded-full p-1 text-2xl leading-none transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary"
+                  [class]="star <= ratingStars() ? 'text-amber-400' : 'text-line'"
+                  [attr.aria-label]="star + ' / 5'"
+                  [attr.aria-pressed]="star === ratingStars()"
+                  (click)="setRatingStars(star)"
+                >★</button>
+              }
+            </div>
+          </div>
+
+          <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              maxlength="1000"
+              class="w-full rounded-full border border-line bg-bg px-4 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              [placeholder]="t('rating.commentPlaceholder')"
+              [value]="ratingComment()"
+              (input)="onRatingCommentInput($event)"
+            />
+            <app-button type="button" compact [loading]="ratingSaving()" (click)="submitRating()">
+              {{ t('rating.submit') }}
+            </app-button>
+          </div>
+          @if (ratingError()) {
+            <p class="mt-2 text-xs text-red-600">{{ ratingError() }}</p>
+          }
+          @if (ratingSaved()) {
+            <p class="mt-2 text-xs text-green-700">{{ t('rating.saved') }}</p>
+          }
+        </section>
+
         @if (selectedChapter(); as active) {
           <section
             #playerShell
@@ -348,6 +402,7 @@ interface PlayerEmbed {
 })
 export class CourseDetailPage {
   private courseService = inject(CourseService);
+  private ratingService = inject(CourseRatingService);
   private codesService = inject(CodesService);
   private paymentsService = inject(PaymentsService);
   private langService = inject(LangService);
@@ -376,6 +431,12 @@ export class CourseDetailPage {
   readonly notFound = signal(false);
   readonly error = signal(false);
   readonly locked = signal(false);
+  readonly rating = signal<CourseRatingSummary | null>(null);
+  readonly ratingStars = signal(0);
+  readonly ratingComment = signal('');
+  readonly ratingSaving = signal(false);
+  readonly ratingError = signal('');
+  readonly ratingSaved = signal(false);
   readonly confirmation = signal<RedeemConfirmation | null>(null);
   readonly redeemCode = signal('');
   readonly redeeming = signal(false);
@@ -416,6 +477,59 @@ export class CourseDetailPage {
     this.thumbFailed.update((current) => new Set(current).add(chapterId));
   }
 
+  setRatingStars(stars: number): void {
+    this.ratingStars.set(stars);
+    this.ratingSaved.set(false);
+    this.ratingError.set('');
+  }
+
+  onRatingCommentInput(event: Event): void {
+    this.ratingComment.set((event.target as HTMLInputElement).value);
+    this.ratingSaved.set(false);
+  }
+
+  submitRating(): void {
+    const course = this.course();
+    if (!course) {
+      return;
+    }
+    const stars = this.ratingStars();
+    this.ratingError.set('');
+    this.ratingSaved.set(false);
+    if (stars < 1) {
+      this.ratingError.set(this.t('rating.choose'));
+      return;
+    }
+
+    this.ratingSaving.set(true);
+    this.ratingService.rate(course.id, stars, this.ratingComment()).subscribe({
+      next: (summary) => {
+        this.rating.set(summary);
+        this.ratingStars.set(summary.myStars ?? stars);
+        this.ratingComment.set(summary.myComment ?? '');
+        this.ratingSaving.set(false);
+        this.ratingSaved.set(true);
+        this.toast.success(this.t('rating.saved'));
+      },
+      error: (err) => {
+        this.ratingSaving.set(false);
+        this.ratingError.set(this.langService.tApiError(err?.error?.message));
+      },
+    });
+  }
+
+  private loadRating(courseId: number): void {
+    this.rating.set(null);
+    this.ratingService.get(courseId).subscribe({
+      next: (summary) => {
+        this.rating.set(summary);
+        this.ratingStars.set(summary.myStars ?? 0);
+        this.ratingComment.set(summary.myComment ?? '');
+      },
+      error: () => this.rating.set(null),
+    });
+  }
+
   private readonly courseId = computed(() =>
     Number(this.route.snapshot.paramMap.get('id')),
   );
@@ -430,6 +544,11 @@ export class CourseDetailPage {
     this.locked.set(false);
     this.course.set(null);
     this.selectedChapter.set(null);
+    this.rating.set(null);
+    this.ratingStars.set(0);
+    this.ratingComment.set('');
+    this.ratingError.set('');
+    this.ratingSaved.set(false);
 
     this.courseService.getById(this.courseId()).subscribe({
       next: (card) => {
@@ -440,6 +559,7 @@ export class CourseDetailPage {
             ?? card.chapters[0]
             ?? null,
         );
+        this.loadRating(card.id);
       },
       error: (err: { status?: number }) => {
         if (err?.status === 404) {

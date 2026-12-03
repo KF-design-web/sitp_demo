@@ -19,12 +19,20 @@ const learnPage = () =>
   import('./pages/learn/learn').then((m) => m.LearnPage);
 const placeholderPage = () =>
   import('./pages/placeholder/placeholder').then((m) => m.PlaceholderPage);
+const notificationsPage = () =>
+  import('./pages/notifications/notifications').then((m) => m.NotificationsPage);
 const adminDashboardPage = () =>
   import('./pages/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboardPage);
 const adminActivityPage = () =>
   import('./pages/admin-activity/admin-activity').then((m) => m.AdminActivityPage);
 const adminUsersPage = () =>
   import('./pages/admin-users/admin-users').then((m) => m.AdminUsersPage);
+const adminPerformancePage = () =>
+  import('./pages/admin-performance/admin-performance').then((m) => m.AdminPerformancePage);
+const adminCertificatesPage = () =>
+  import('./pages/admin-certificates/admin-certificates').then((m) => m.AdminCertificatesPage);
+const verifyCertificatePage = () =>
+  import('./pages/verify-certificate/verify-certificate').then((m) => m.VerifyCertificatePage);
 const errorPage = () =>
   import('./pages/error-page/error-page').then((m) => m.ErrorPage);
 
@@ -35,6 +43,7 @@ export const routes: Routes = [
   { path: 'forgot-password', component: ForgotPasswordPage, title: 'SITP — Forgot password' },
   { path: 'verify-email', component: VerifyEmailPage, title: 'SITP — Verify email' },
   { path: 'welcome', component: WelcomePage, title: 'SITP — Welcome' },
+  { path: 'verify/:serial', loadComponent: verifyCertificatePage, title: 'SITP — Certificate' },
   {
     path: 'teach',
     loadComponent: placeholderPage,
@@ -71,6 +80,12 @@ export const routes: Routes = [
   { path: 'courses/:id', loadComponent: courseDetailPage, title: 'SITP — Course' },
 
   {
+    path: 'playground',
+    loadComponent: () =>
+      import('./pages/playground/playground').then((m) => m.PlaygroundPage),
+    title: 'SITP — Code playground',
+  },
+  {
     path: 'my-learning',
     component: DashboardPage,
     canActivate: [authGuard],
@@ -85,15 +100,10 @@ export const routes: Routes = [
   },
   {
     path: 'certificates',
-    loadComponent: placeholderPage,
+    loadComponent: () =>
+      import('./pages/my-certificates/my-certificates').then((m) => m.MyCertificatesPage),
     canActivate: [authGuard],
     title: 'SITP — Certificates',
-    data: {
-      titleKey: 'certificates.title',
-      textKey: 'certificates.text',
-      ctaKey: 'certificates.cta',
-      ctaLink: '/my-learning',
-    },
   },
   {
     path: 'payments',
@@ -133,15 +143,9 @@ export const routes: Routes = [
   },
   {
     path: 'account/notifications',
-    loadComponent: placeholderPage,
+    loadComponent: notificationsPage,
     canActivate: [authGuard],
-    title: 'SITP — Notifications',
-    data: {
-      titleKey: 'accountNotifications.title',
-      textKey: 'accountNotifications.text',
-      ctaKey: 'accountNotifications.cta',
-      ctaLink: '/my-learning',
-    },
+    title: 'SITP - Notifications',
   },
   {
     path: 'profile/:username',
@@ -294,6 +298,18 @@ export const routes: Routes = [
     loadComponent: adminUsersPage,
     canActivate: [rolesGuard(...ADMIN_ROLES)],
     title: 'SITP — Users',
+  },
+  {
+    path: 'admin/performance',
+    loadComponent: adminPerformancePage,
+    canActivate: [rolesGuard('BOSS')],
+    title: 'SITP — Performance',
+  },
+  {
+    path: 'admin/certificates',
+    loadComponent: adminCertificatesPage,
+    canActivate: [rolesGuard('BOSS')],
+    title: 'SITP — Certificates',
   },
   {
     path: 'admin/activity',

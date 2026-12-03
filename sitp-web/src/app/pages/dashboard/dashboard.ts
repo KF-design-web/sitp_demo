@@ -61,6 +61,15 @@ import { InfinityLoader } from '../../ui/infinity-loader/infinity-loader';
                 >{{ statusLabel(course) }}</span>
               </div>
               <p class="mt-1 text-xs text-muted">{{ audienceLabel(course.targetAudience) }}</p>
+              <div class="mt-3">
+                <div class="flex items-center justify-between text-[11px] text-muted">
+                  <span>{{ t('dashboard.progress') }}</span>
+                  <span class="font-semibold text-ink">{{ course.progressPercent }}%</span>
+                </div>
+                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-bg">
+                  <div class="h-1.5 rounded-full bg-primary" [style.width.%]="course.progressPercent"></div>
+                </div>
+              </div>
               <p class="mt-2 text-xs font-medium text-ink">{{ accessLabel(course) }}</p>
               <app-button
                 variant="secondary"

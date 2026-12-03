@@ -6,6 +6,8 @@ import com.example.sitp.access.repository.RedeemableCodeRepository;
 import com.example.sitp.activity.model.ActivityAction;
 import com.example.sitp.activity.model.ActivityTargetType;
 import com.example.sitp.activity.service.ActivityLogger;
+import com.example.sitp.assessment.repository.AssessmentGrantRepository;
+import com.example.sitp.certificate.repository.CertificateRepository;
 import com.example.sitp.course.CourseAccessGuard;
 import com.example.sitp.course.VideoLink;
 import com.example.sitp.course.dto.ChapterCard;
@@ -35,7 +37,14 @@ import com.example.sitp.course.repository.ChapterRepository;
 import com.example.sitp.course.repository.CourseRepository;
 import com.example.sitp.course.repository.CategoryRepository;
 import com.example.sitp.course.repository.CourseReviewLogRepository;
+import com.example.sitp.exam.repository.ExamRepository;
+import com.example.sitp.notification.repository.NotificationRepository;
 import com.example.sitp.payment.repository.PaymentProofRepository;
+import com.example.sitp.progress.model.ChapterProgress;
+import com.example.sitp.progress.model.ProgressStatus;
+import com.example.sitp.progress.repository.ChapterProgressRepository;
+import com.example.sitp.progress.repository.EnrollmentRepository;
+import com.example.sitp.rating.repository.CourseRatingRepository;
 import com.example.sitp.user.model.AccountType;
 import com.example.sitp.user.model.User;
 import com.example.sitp.user.repository.UserRepository;
@@ -71,6 +80,13 @@ public class CourseService {
     private final UserRepository userRepository;
     private final CourseReviewLogRepository reviewLogRepository;
     private final CategoryRepository categoryRepository;
+    private final AssessmentGrantRepository assessmentGrantRepository;
+    private final NotificationRepository notificationRepository;
+    private final ChapterProgressRepository progressRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final CertificateRepository certificateRepository;
+    private final CourseRatingRepository ratingRepository;
+    private final ExamRepository examRepository;
     private final ActivityLogger activityLogger;
 
     public CourseService(CourseRepository courseRepository,
@@ -82,6 +98,13 @@ public class CourseService {
                          UserRepository userRepository,
                          CourseReviewLogRepository reviewLogRepository,
                          CategoryRepository categoryRepository,
+                         ChapterProgressRepository progressRepository,
+                         EnrollmentRepository enrollmentRepository,
+                         CertificateRepository certificateRepository,
+                         CourseRatingRepository ratingRepository,
+                         ExamRepository examRepository,
+                         AssessmentGrantRepository assessmentGrantRepository,
+                         NotificationRepository notificationRepository,
                          ActivityLogger activityLogger) {
 
         this.courseRepository = courseRepository;
@@ -93,6 +116,13 @@ public class CourseService {
         this.userRepository = userRepository;
         this.reviewLogRepository = reviewLogRepository;
         this.categoryRepository = categoryRepository;
+        this.progressRepository = progressRepository;
+        this.enrollmentRepository = enrollmentRepository;
+        this.certificateRepository = certificateRepository;
+        this.ratingRepository = ratingRepository;
+        this.examRepository = examRepository;
+        this.assessmentGrantRepository = assessmentGrantRepository;
+        this.notificationRepository = notificationRepository;
         this.activityLogger = activityLogger;
     }
 
@@ -173,16 +203,19 @@ public class CourseService {
             Course course = entry.getValue();
             RedeemableCode code = grants.get(entry.getKey());
             List<Chapter> chapters = chapterRepository.findByCourseIdOrderByPositionAsc(course.getId());
-            Long firstChapterId = chapters.stream()
-                    .filter(chapter -> chapter.getVideoUrl() != null && !chapter.getVideoUrl().isBlank())
-                    .map(Chapter::getId)
-                    .findFirst()
-                    .orElseGet(() -> chapters.isEmpty() ? null : chapters.get(0).getId());
+            Map<Long, ProgressStatus> progress = progressByChapter(userId, course.getId());
+            int completed = (int) chapters.stream()
+                    .filter(chapter -> progress.get(chapter.getId()) == ProgressStatus.COMPLETED)
+                    .count();
+            Long resumeChapterId = resumeChapterId(chapters, progress);
 
             result.add(MyCourseResponse.builder()
                     .courseId(course.getId())
                     .courseTitle(course.getTitle())
-                    .firstChapterId(firstChapterId)
+                    .firstChapterId(resumeChapterId)
+                    .progressPercent(chapters.isEmpty()
+                            ? 0
+                            : (int) Math.round(100.0 * completed / chapters.size()))
                     .targetAudience(course.getTargetAudience().name())
                     .codeStatus(code.getStatus().name())
                     .accessUntil(computeAccessUntil(user, code))
@@ -190,6 +223,41 @@ public class CourseService {
                     .build());
         }
         return result;
+    }
+
+    private Map<Long, ProgressStatus> progressByChapter(Long userId, Long courseId) {
+        Map<Long, ProgressStatus> byChapter = new HashMap<>();
+        for (ChapterProgress progress : progressRepository.findByUserIdAndChapterCourseId(userId, courseId)) {
+            byChapter.put(progress.getChapter().getId(), progress.getStatus());
+        }
+        return byChapter;
+    }
+
+    private Long resumeChapterId(List<Chapter> chapters, Map<Long, ProgressStatus> progress) {
+        Long unfinishedWithoutVideo = null;
+        for (Chapter chapter : chapters) {
+            if (progress.get(chapter.getId()) == ProgressStatus.COMPLETED) {
+                continue;
+            }
+            if (hasVideo(chapter)) {
+                return chapter.getId();
+            }
+            if (unfinishedWithoutVideo == null) {
+                unfinishedWithoutVideo = chapter.getId();
+            }
+        }
+        if (unfinishedWithoutVideo != null) {
+            return unfinishedWithoutVideo;
+        }
+        return chapters.stream()
+                .filter(CourseService::hasVideo)
+                .map(Chapter::getId)
+                .findFirst()
+                .orElseGet(() -> chapters.isEmpty() ? null : chapters.get(0).getId());
+    }
+
+    private static boolean hasVideo(Chapter chapter) {
+        return chapter.getVideoUrl() != null && !chapter.getVideoUrl().isBlank();
     }
 
     private void putBestGrant(Map<Long, Course> courses,
@@ -306,6 +374,13 @@ public class CourseService {
             throw new CourseHasPaymentHistoryException();
         }
         noteRepository.deleteByCourseId(courseId);
+        progressRepository.deleteByChapterCourseId(courseId);
+        enrollmentRepository.deleteByCourseId(courseId);
+        certificateRepository.deleteByCourseId(courseId);
+        ratingRepository.deleteByCourseId(courseId);
+        examRepository.deleteByCourseId(courseId);
+        assessmentGrantRepository.deleteByCourseId(courseId);
+        notificationRepository.deleteByCourseId(courseId);
         chapterRepository.deleteByCourseId(courseId);
         reviewLogRepository.deleteByCourseId(courseId);
         courseRepository.delete(course);
@@ -417,7 +492,7 @@ public class CourseService {
         }
     }
 
-    private void markForReview(Course course) {
+    public void markForReview(Course course) {
         if (course.effectiveStatus() == CourseStatus.APPROVED) {
             course.setStatus(CourseStatus.PENDING);
             course.setReviewNote(null);
@@ -493,6 +568,7 @@ public class CourseService {
         String title = chapter.getTitle();
         String courseTitle = chapter.getCourse().getTitle();
         noteRepository.deleteByChapterId(chapterId);
+        progressRepository.deleteByChapterId(chapterId);
         chapterRepository.delete(chapter);
         activityLogger.recordAs(trainerId, ActivityAction.CHAPTER_DELETED,
                 ActivityTargetType.CHAPTER, chapterId, title, courseTitle);
@@ -504,7 +580,7 @@ public class CourseService {
         }
     }
 
-    private Chapter chapterForTrainer(Long chapterId, Long trainerId) {
+    public Chapter chapterForTrainer(Long chapterId, Long trainerId) {
         Chapter chapter = chapterRepository.findById(chapterId)
                 .orElseThrow(ChapterNotFoundException::new);
 

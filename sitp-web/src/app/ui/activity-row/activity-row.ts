@@ -104,12 +104,18 @@ export class ActivityRowView {
         return BookOpen;
       case 'COURSE_DELETED':
       case 'CHAPTER_DELETED':
+      case 'QUIZ_DELETED':
+      case 'CODING_EXERCISE_DELETED':
+      case 'EXAM_DELETED':
       case 'CATEGORY_DELETED':
         return Trash2;
       case 'CHAPTER_CREATED':
       case 'CODE_MINTED':
         return Plus;
       case 'CHAPTER_UPDATED':
+      case 'QUIZ_UPDATED':
+      case 'CODING_EXERCISE_UPDATED':
+      case 'EXAM_UPDATED':
       case 'CATEGORY_RENAMED':
       case 'USER_PROFILE_UPDATED':
         return Pencil;

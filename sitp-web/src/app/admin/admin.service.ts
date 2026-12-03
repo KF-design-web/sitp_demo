@@ -5,9 +5,12 @@ import {
   ActivityPage,
   AdminOperations,
   AdminOverview,
+  AdminPerformance,
   AdminRevenue,
   AdminUserPage,
   AdminUserRow,
+  CertificateRow,
+  CertificateSettings,
   NewAdminUser,
 } from './admin.models';
 
@@ -47,6 +50,10 @@ export class AdminService {
 
   operations() {
     return this.http.get<AdminOperations>(`${API_URL}/admin/dashboard/operations`);
+  }
+
+  performance() {
+    return this.http.get<AdminPerformance>(`${API_URL}/admin/performance`);
   }
 
   activity(filters: ActivityFilters) {
@@ -114,4 +121,61 @@ export class AdminService {
   deleteUser(id: number) {
     return this.http.delete<void>(`${API_URL}/admin/users/${id}`);
   }
+
+  certificateSettings() {
+    return this.http.get<CertificateSettings>(`${API_URL}/admin/certificate-settings`);
+  }
+
+  saveCertificateSettings(payload: CertificateSettingsPayload) {
+    let params = new HttpParams()
+      .set('institutionLine', payload.institutionLine.trim())
+      .set('certificateTitle', payload.certificateTitle.trim())
+      .set('signatoryName', payload.signatoryName.trim())
+      .set('signatoryTitle', payload.signatoryTitle.trim())
+      .set('footerNote', payload.footerNote.trim())
+      .set('signatureUrl', payload.signatureUrl.trim())
+      .set('logoUrl', payload.logoUrl.trim())
+      .set('logoMode', payload.logoMode);
+    return this.http.put<CertificateSettings>(`${API_URL}/admin/certificate-settings`, null, { params });
+  }
+
+  certificates() {
+    return this.http.get<CertificateRow[]>(`${API_URL}/admin/certificates`);
+  }
+
+  issueCertificate(
+    email: string,
+    courseId: number,
+    courseTitle: string,
+    override = false,
+    overrideReason = '',
+  ) {
+    let params = new HttpParams()
+      .set('email', email.trim())
+      .set('courseId', String(courseId))
+      .set('courseTitle', courseTitle.trim());
+    if (override) {
+      params = params.set('override', 'true').set('overrideReason', overrideReason.trim());
+    }
+    return this.http.post<CertificateRow>(`${API_URL}/admin/certificates`, null, { params });
+  }
+
+  emailCertificate(id: number) {
+    return this.http.post<void>(
+      `${API_URL}/admin/certificates/${id}/email`,
+      null,
+      { params: new HttpParams().set('format', 'LINK') }
+    );
+  }
+}
+
+export interface CertificateSettingsPayload {
+  institutionLine: string;
+  certificateTitle: string;
+  signatoryName: string;
+  signatoryTitle: string;
+  footerNote: string;
+  signatureUrl: string;
+  logoUrl: string;
+  logoMode: string;
 }

@@ -10,7 +10,12 @@ import com.example.sitp.auth.exception.InvalidCaptchaException;
 import com.example.sitp.auth.exception.InvalidCredentialsException;
 import com.example.sitp.auth.exception.PasswordMismatchException;
 import com.example.sitp.auth.exception.UsernameAlreadyExistsException;
+import com.example.sitp.coding.exception.CodingDraftNotFoundException;
+import com.example.sitp.coding.exception.CodingExerciseNotFoundException;
 import com.example.sitp.course.exception.CourseDeletionBlockedException;
+import com.example.sitp.exam.exception.ExamAttemptNotFoundException;
+import com.example.sitp.exam.exception.ExamDeletionBlockedException;
+import com.example.sitp.exam.exception.ExamNotFoundException;
 import com.example.sitp.course.exception.ChapterNotFoundException;
 import com.example.sitp.course.exception.CategoryInUseException;
 import com.example.sitp.course.exception.CategoryNameTakenException;
@@ -20,6 +25,7 @@ import com.example.sitp.course.exception.CourseOwnershipException;
 import com.example.sitp.course.exception.InvalidVideoLinkException;
 import com.example.sitp.course.exception.NoteNotFoundException;
 import com.example.sitp.media.exception.InvalidPictureException;
+import com.example.sitp.quiz.exception.QuizNotFoundException;
 import com.example.sitp.media.exception.InvalidVideoException;
 import com.example.sitp.verification.exception.NoPendingVerificationException;
 import com.example.sitp.verification.exception.ResendTooSoonException;
@@ -247,6 +253,44 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(HttpStatus.CONFLICT.value(),
                         "This account has history (courses, payments, codes or notes). Disable it instead."));
+    }
+
+    @ExceptionHandler(QuizNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleQuizNotFound(QuizNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(), "This episode has no quiz yet."));
+    }
+
+    @ExceptionHandler(CodingExerciseNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCodingExerciseNotFound(CodingExerciseNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(), "Coding tool not found."));
+    }
+
+    @ExceptionHandler(CodingDraftNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCodingDraftNotFound(CodingDraftNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(), "No saved code yet."));
+    }
+
+    @ExceptionHandler(ExamNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleExamNotFound(ExamNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(),
+                        "This course has no final exam yet."));
+    }
+
+    @ExceptionHandler(ExamAttemptNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleExamAttemptNotFound(ExamAttemptNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND.value(), "Exam attempt not found."));
+    }
+
+    @ExceptionHandler(ExamDeletionBlockedException.class)
+    public ResponseEntity<ErrorResponse> handleExamDeletionBlocked(ExamDeletionBlockedException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT.value(),
+                        "This exam has attempts and cannot be deleted."));
     }
 
     @ExceptionHandler(InvalidPictureException.class)
