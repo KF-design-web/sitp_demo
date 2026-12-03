@@ -31,9 +31,9 @@ Q11 _A__ Q12 _A__ Q13 _A__
 Q14 _B__ Q15 _A__ Q16 _A__ Q17 _A__
 Q18 _A__ Q19 _A__ Q20 _A__
 Q21 _the video has to show on the plateform and not just a link__ Q22 _B(in fact, the video can be either a public one referred by a link or a made video dropped in a private link on youtube but both has to be shown on the plateform to ease the work for learners) __ Q23 _A__
-Q24 _answered 2026-11-13 - implemented early (see VISION-SYNC 5.1)__  Q25 _B - logo/ (Servoo_infinity.webp); full name "Servoo Infinity Training Platform" confirmed 2026-11-13; implemented early__    Q26 _A__
+Q24 (I will provide a file with those informations)  Q25 _C:\Users\NAIRA SAINT\Desktop\sitp_demo\SITP\logo__    Q26 _A__
 Q27 _A__ Q28 _A__ Q29 _B__ Q30 _A__ Q31 (table below) ___ Q32 _A__ Q33 _A__
-Q34 _C__ Q35 _B (keep current PROJECT_CONTEXT.md, 2026-11-13)__ Q36 _A__ Q37 _A__
+Q34 _C__ Q35 _A__ Q36 _A__ Q37 _A__
 
 
 ================================================================
@@ -316,30 +316,28 @@ Why: I cannot invent your institution's promise. One or two sentences each
 is enough; bullets are fine.
 
   1. One-line promise (what a visitor reads first):
-     ______________________________________________________________
+     __(The goal is to train and offer to the learners and interns the possibilities to experience real field experiences like the "Port autonome de kribi or Douala, BGFT, and even travelling in and out of the country.) Find a suitable line for that or keep what is there already by you.____________________________________________________________
 
   2. Who it is for (students? professionals? civil servants?):
-     ______________________________________________________________
+     _______________it is for students who are in the university(undergraduate, masters and more) and professionals around the world._______________________________________________
 
   3. Categories to show on the home page (3-8 names):
-     ______________________________________________________________
+     ________________what is there already and the the boss must have the power to add categories and validates and place courses inside the categories of his choice that will be on his dashboard. and each of those categories will be seen by teachers when they will create/add a course(s) on their dashboard. NOTE. those courses in the French translation most say "Formation" and not "cours".______________________________________________
 
   4. Real numbers we may publish (courses, trainers, learners, years):
-     ______________________________________________________________
+     ____________________________no numbers yet the numbers should reflect the existing data base.__________________________________
 
   5. One to three testimonials (name/role/quote, or "none yet"):
-     ______________________________________________________________
+     _____________________the testimonials will come later because the app hasn't been launched already._________________________________________
 
   6. Partners / accreditation (logos or names, or "none"):
-     ______________________________________________________________
+     ______________No parteners yet but can be added later including the accreditation. ________________________________________________
 
   7. Primary call to action (Browse courses [RECOMMENDED] / Create account
      / Contact us):
-     ______________________________________________________________
+     ______________________Yes recommend ________________________________________
 
-Answer: answered in chat 2026-11-13 - canonical answers in VISION-SYNC 5.1
-        (promise, audience, Boss-managed categories, live-DB numbers only,
-        no testimonials/partners yet, Browse courses CTA, French "Formation").
+Answer: use the numbered blanks above.
 
 ----------------------------------------------------------------
 Q25. The logo
@@ -348,16 +346,13 @@ Q25. The logo
   A [RECOMMENDED] No file yet -> build a wordmark ("SITP") in the brand
     typeface now, with the image slot wired so dropping assets/logo.svg
     swaps it with no code change (item 15).
-  B I have a file -> path/format: ___________________________________
+  B I have a file -> path/format: __C:\Users\NAIRA SAINT\Desktop\sitp_demo\SITP\logo_________________________________
     (SVG preferred; PNG needs 2x and 3x).
 
   Also: does SITP expand to a full name to show in the footer?
-  ______________________________________________________________
+  _______SEVOO Infinity Training_Plateform______________________________________________________
 
-Answer: B - C:\Users\NAIRA SAINT\Desktop\sitp_demo\SITP\logo
-        (Servoo_infinity.webp). Full name confirmed 2026-11-13:
-        "Servoo Infinity Training Platform". Implemented early the same day
-        in the header slot with the SITP wordmark fallback.
+Answer: ______
 
 ----------------------------------------------------------------
 Q26. Public instructor profiles (/trainer/:id) - in or out?
@@ -511,7 +506,7 @@ by the full R1 refresh, so there may be nothing left to decide. Confirm.
   D [RECOMMENDED] No action - the R1 refresh already replaced the stale
     hunk.
 
-Answer: B - keep the current PROJECT_CONTEXT.md (decided 2026-11-13).
+Answer: ______
 
 ----------------------------------------------------------------
 Q36. Rotate the Gmail App Password?
@@ -548,10 +543,7 @@ Answer: ______
 ================================================================
 Answers registered in notes/general/VISION-SYNC.md §5.1; the scoreboard in
 notes/general/REVAMP-QUESTIONS.md is closed. R2 started after this pass.
-Pending R7/R8 inputs: Q31 table, Q32 signatory. Q24/Q25 answered 2026-11-13,
-logo full-name spelling confirmed as "Servoo Infinity Training Platform", and
-the early landing/logo slice was implemented the same day. Q35=B keeps
-PROJECT_CONTEXT.md.
+Pending R7/R8 inputs: Q24 file, Q31 table, Q32 signatory, Q25 expansion.
 
 File: ANSWER-SHEET-Q7-Q37.txt
 ================================================================
