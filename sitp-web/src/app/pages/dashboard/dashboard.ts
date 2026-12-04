@@ -112,6 +112,10 @@ export class DashboardPage {
       this.router.navigate(['/admin']);
       return;
     }
+    if (u.role === 'TRAINER') {
+      this.router.navigate(['/trainer']);
+      return;
+    }
     this.loadCourses();
   }
 

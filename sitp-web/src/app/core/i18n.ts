@@ -16,6 +16,10 @@ export const i18n: Record<string, { en: string; fr: string }> = {
     fr: "L'e-mail avec lequel vous vous êtes inscrit.",
   },
   'login.forgot-password': { en: 'Forgot password?', fr: 'Mot de passe oublié ?' },
+  'login.passwordChanged': {
+    en: 'Your password was changed. Sign in with the new one.',
+    fr: 'Votre mot de passe a été changé. Connectez-vous avec le nouveau.',
+  },
   'login.captcha': { en: 'Robot check', fr: 'Vérification anti-robot' },
   'login.captcha-loading': {
     en: 'Loading the robot check — this can take a few seconds…',
@@ -1076,7 +1080,7 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   'header.accountMenu': { en: 'Account menu', fr: 'Menu du compte' },
   'header.myLearning': { en: 'My learning', fr: 'Mon apprentissage' },
   'header.myCertificates': { en: 'My certificates', fr: 'Mes certificats' },
-  'header.profile': { en: 'Profile', fr: 'Profil' },
+  'header.publicProfile': { en: 'Public profile', fr: 'Profil public' },
   'header.account': { en: 'Account settings', fr: 'Paramètres du compte' },
   'header.admin': { en: 'Administration', fr: 'Administration' },
   'shell.menu': { en: 'Menu', fr: 'Menu' },
@@ -1088,6 +1092,7 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   },
   'toast.profileSaved': { en: 'Profile saved.', fr: 'Profil enregistré.' },
   'toast.profileFailed': { en: 'The profile could not be saved.', fr: 'Le profil n’a pas pu être enregistré.' },
+  'toast.passwordChanged': { en: 'Password changed. Sign in again.', fr: 'Mot de passe changé. Reconnectez-vous.' },
   'toast.courseSaved': { en: 'Course saved.', fr: 'Formation enregistrée.' },
   'toast.courseSubmitted': { en: 'Course sent for review.', fr: 'Formation envoyée en révision.' },
   'toast.courseApproved': {
@@ -1148,9 +1153,7 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   'nav.trainerCourses': { en: 'My courses', fr: 'Mes formations' },
   'nav.newCourse': { en: 'New course', fr: 'Nouvelle formation' },
   'nav.performance': { en: 'Performance', fr: 'Performance' },
-  'nav.insights': { en: 'Insights', fr: 'Analyses' },
   'nav.payouts': { en: 'Payouts', fr: 'Revenus' },
-  'nav.communications': { en: 'Communications', fr: 'Communications' },
 
   'crumb.home': { en: 'Home', fr: 'Accueil' },
   'crumb.courses': { en: 'Courses', fr: 'Formations' },
@@ -1166,9 +1169,7 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   'crumb.account': { en: 'Account', fr: 'Compte' },
   'crumb.profile': { en: 'Profile', fr: 'Profil' },
   'crumb.performance': { en: 'Performance', fr: 'Performance' },
-  'crumb.insights': { en: 'Insights', fr: 'Analyses' },
   'crumb.payouts': { en: 'Payouts', fr: 'Revenus' },
-  'crumb.communications': { en: 'Communications', fr: 'Communications' },
   'crumb.review': { en: 'Review', fr: 'Révision' },
   'crumb.users': { en: 'Users', fr: 'Utilisateurs' },
   'crumb.codes': { en: 'Codes', fr: 'Codes' },
@@ -1542,24 +1543,79 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   },
   'learnerPayments.cta': { en: 'My learning', fr: 'Mon apprentissage' },
 
-  'accountProfile.title': { en: 'Account profile', fr: 'Profil du compte' },
-  'accountProfile.text': {
-    en: 'Profile editing arrives with the account settings.',
-    fr: 'La modification du profil arrive avec les paramètres du compte.',
+  'account.title': { en: 'My account', fr: 'Mon compte' },
+  'account.text': {
+    en: 'Your identity, your picture and your password, in one place.',
+    fr: 'Votre identité, votre photo et votre mot de passe, au même endroit.',
   },
-  'accountProfile.cta': { en: 'My learning', fr: 'Mon apprentissage' },
-  'accountSecurity.title': { en: 'Security', fr: 'Sécurité' },
-  'accountSecurity.text': {
-    en: 'Password changes and sessions come next.',
-    fr: 'Le changement de mot de passe et les sessions arrivent ensuite.',
+  'account.profileTab': { en: 'Profile', fr: 'Profil' },
+  'account.securityTab': { en: 'Security', fr: 'Sécurité' },
+  'account.email': { en: 'Email', fr: 'E-mail' },
+  'account.type': { en: 'Account type', fr: 'Type de compte' },
+  'account.memberSince': { en: 'Member since', fr: 'Membre depuis' },
+  'account.username': { en: 'Username', fr: "Nom d'utilisateur" },
+  'account.usernameHint': {
+    en: '3 to 30 characters: letters, digits, dot, underscore or hyphen.',
+    fr: 'De 3 à 30 caractères : lettres, chiffres, point, tiret bas ou trait d’union.',
   },
-  'accountSecurity.cta': { en: 'Account profile', fr: 'Profil du compte' },
-  'accountNotifications.title': { en: 'Notifications', fr: 'Notifications' },
-  'accountNotifications.text': {
-    en: 'The notification centre comes next.',
-    fr: 'Le centre de notifications arrive ensuite.',
+  'account.usernameRule': {
+    en: '3 to 30 characters: letters, digits, dot, underscore or hyphen.',
+    fr: 'De 3 à 30 caractères : lettres, chiffres, point, tiret bas ou trait d’union.',
   },
-  'accountNotifications.cta': { en: 'My learning', fr: 'Mon apprentissage' },
+  'account.picture': { en: 'Picture URL', fr: 'Lien de la photo' },
+  'account.pictureHint': {
+    en: 'Upload a file or paste a link, then save your changes. JPG, PNG, WebP or GIF.',
+    fr: 'Téléversez un fichier ou collez un lien, puis enregistrez. JPG, PNG, WebP ou GIF.',
+  },
+  'account.bio': { en: 'About you', fr: 'À propos de vous' },
+  'account.bioHint': {
+    en: 'Up to 1000 characters. Shown on your public trainer page.',
+    fr: 'Jusqu’à 1000 caractères. Affiché sur votre page formateur publique.',
+  },
+  'account.save': { en: 'Save changes', fr: 'Enregistrer' },
+  'account.reset': { en: 'Reset', fr: 'Réinitialiser' },
+  'account.saved': { en: 'Profile saved.', fr: 'Profil enregistré.' },
+  'account.saveError': {
+    en: 'The profile could not be saved.',
+    fr: "Le profil n'a pas pu être enregistré.",
+  },
+  'account.roleBoss': { en: 'Boss', fr: 'Boss' },
+  'account.roleAssistant': { en: 'Assistant', fr: 'Assistant' },
+  'account.roleLearner': { en: 'Learner', fr: 'Apprenant' },
+  'account.required': { en: 'This field is required.', fr: 'Ce champ est obligatoire.' },
+  'account.securityText': {
+    en: 'Change your password. After a change, every device is signed out.',
+    fr: 'Changez votre mot de passe. Après un changement, tous les appareils sont déconnectés.',
+  },
+  'account.currentPassword': { en: 'Current password', fr: 'Mot de passe actuel' },
+  'account.newPassword': { en: 'New password', fr: 'Nouveau mot de passe' },
+  'account.newPasswordHint': { en: 'At least 8 characters.', fr: 'Au moins 8 caractères.' },
+  'account.newPasswordError': {
+    en: 'The new password needs at least 8 characters.',
+    fr: 'Le nouveau mot de passe doit contenir au moins 8 caractères.',
+  },
+  'account.confirmPassword': { en: 'Confirm new password', fr: 'Confirmer le nouveau mot de passe' },
+  'account.changePassword': { en: 'Change password', fr: 'Changer le mot de passe' },
+  'account.securityNote': {
+    en: 'After the change you will sign in again with the new password.',
+    fr: 'Après le changement, vous vous reconnecterez avec le nouveau mot de passe.',
+  },
+  'account.passwordMismatch': {
+    en: 'The two new passwords do not match.',
+    fr: 'Les deux nouveaux mots de passe ne correspondent pas.',
+  },
+  'account.wrongCurrent': {
+    en: 'The current password is incorrect.',
+    fr: 'Le mot de passe actuel est incorrect.',
+  },
+  'account.passwordUnchanged': {
+    en: 'Choose a password different from the current one.',
+    fr: "Choisissez un mot de passe différent de l'actuel.",
+  },
+  'account.passwordError': {
+    en: 'The password could not be changed.',
+    fr: "Le mot de passe n'a pas pu être changé.",
+  },
   'playground.eyebrow': { en: 'Client-side code', fr: 'Code côté client' },
   'playground.title': { en: 'Code playground', fr: 'Bac à sable de code' },
   'playground.text': {
@@ -1631,14 +1687,6 @@ export const i18n: Record<string, { en: string; fr: string }> = {
     en: 'Your saved code could not load. The starter code is shown.',
     fr: "Votre code enregistré n'a pas pu se charger. Le code de départ est affiché.",
   },
-  'publicProfile.title': { en: 'Profile', fr: 'Profil' },
-  'publicProfile.text': {
-    en: 'The public profile arrives with the public face.',
-    fr: 'Le profil public arrive avec la page publique.',
-  },
-  'publicProfile.label': { en: 'Username', fr: "Nom d'utilisateur" },
-  'publicProfile.cta': { en: 'See the courses', fr: 'Voir les formations' },
-
   'trainerCourses.title': { en: 'My courses', fr: 'Mes formations' },
   'trainerCourses.text': {
     en: 'The full course list arrives with the trainer studio.',
@@ -1651,30 +1699,61 @@ export const i18n: Record<string, { en: string; fr: string }> = {
     fr: 'Le parcours de création arrive avec la tranche formateur.',
   },
   'trainerNewCourse.cta': { en: 'Back to the studio', fr: "Retour à l'atelier" },
-  'trainerPerformance.title': { en: 'Performance', fr: 'Performance' },
-  'trainerPerformance.text': {
-    en: 'Performance indicators come next.',
-    fr: 'Les indicateurs de performance arrivent ensuite.',
+  'trainerPerf.title': { en: 'Performance', fr: 'Performance' },
+  'trainerPerf.text': {
+    en: 'Your courses, learners, progress and results in one place.',
+    fr: 'Vos formations, apprenants, progressions et résultats au même endroit.',
   },
-  'trainerPerformance.cta': { en: 'Back to the studio', fr: "Retour à l'atelier" },
-  'trainerInsights.title': { en: 'Insights', fr: 'Analyses' },
-  'trainerInsights.text': {
-    en: 'Detailed insights come next.',
-    fr: 'Les analyses détaillées arrivent ensuite.',
+  'trainerPerf.error': {
+    en: 'Your performance could not load.',
+    fr: "Vos performances n'ont pas pu être chargées.",
   },
-  'trainerInsights.cta': { en: 'Back to the studio', fr: "Retour à l'atelier" },
+  'trainerPerf.partialError': {
+    en: 'Some course results could not load.',
+    fr: "Certains résultats de formation n'ont pas pu être chargés.",
+  },
+  'trainerPerf.courses': { en: 'Courses', fr: 'Formations' },
+  'trainerPerf.approved': { en: 'approved', fr: 'approuvées' },
+  'trainerPerf.learners': { en: 'Learners', fr: 'Apprenants' },
+  'trainerPerf.enrolments': { en: 'enrolments', fr: 'inscriptions' },
+  'trainerPerf.averageProgress': { en: 'Average progress', fr: 'Progression moyenne' },
+  'trainerPerf.courseResults': { en: 'Course results', fr: 'Résultats par formation' },
+  'trainerPerf.noCourses': {
+    en: 'No course yet. Create one to start measuring results.',
+    fr: "Aucune formation pour l'instant. Créez-en une pour commencer à mesurer les résultats.",
+  },
+  'trainerPerf.progress': { en: 'Progress', fr: 'Progression' },
   'trainerPayouts.title': { en: 'Payouts', fr: 'Revenus' },
   'trainerPayouts.text': {
-    en: 'Payout history comes next.',
-    fr: "L'historique des revenus arrive ensuite.",
+    en: 'Your share of approved payments for your courses.',
+    fr: 'Votre part des paiements approuvés pour vos formations.',
   },
-  'trainerPayouts.cta': { en: 'Back to the studio', fr: "Retour à l'atelier" },
-  'trainerCommunications.title': { en: 'Communications', fr: 'Communications' },
-  'trainerCommunications.text': {
-    en: 'Messaging with learners comes next.',
-    fr: 'La messagerie avec les apprenants arrive ensuite.',
+  'trainerPayouts.share': { en: 'Your share', fr: 'Votre part' },
+  'trainerPayouts.sales': { en: 'Approved sales', fr: 'Ventes approuvées' },
+  'trainerPayouts.gross': { en: 'Gross approved', fr: 'Montant brut approuvé' },
+  'trainerPayouts.earnings': { en: 'Your earnings', fr: 'Vos gains' },
+  'trainerPayouts.courseTable': {
+    en: 'Approved sales by course',
+    fr: 'Ventes approuvées par formation',
   },
-  'trainerCommunications.cta': { en: 'Back to the studio', fr: "Retour à l'atelier" },
+  'trainerPayouts.lastSale': { en: 'Last approved', fr: 'Dernier paiement approuvé' },
+  'trainerPayouts.noSales': {
+    en: 'No approved payment yet. Earnings appear here when a payment for one of your courses is approved.',
+    fr: "Aucun paiement approuvé pour l'instant. Vos gains apparaissent ici lorsqu'un paiement pour l'une de vos formations est approuvé.",
+  },
+  'trainerPayouts.unsetTitle': {
+    en: 'Your share is not set yet',
+    fr: "Votre part n'est pas encore fixée",
+  },
+  'trainerPayouts.unsetText': {
+    en: 'The Boss has not set your revenue share. Approved sales are shown, but your earnings cannot be calculated until it is set.',
+    fr: "Le Boss n'a pas encore fixé votre part. Les ventes approuvées sont affichées, mais vos gains ne peuvent pas être calculés avant.",
+  },
+  'trainerPayouts.note': {
+    en: 'Only approved payments count. This is a revenue share, not a payment receipt.',
+    fr: "Seuls les paiements approuvés comptent. Il s'agit d'une part des revenus, pas d'un reçu de paiement.",
+  },
+  'trainerPayouts.notSet': { en: 'Not set', fr: 'Non fixée' },
 
   'errors.eyebrow': { en: 'Something went wrong', fr: 'Une erreur' },
   'errors.403.title': { en: 'Access denied', fr: 'Accès refusé' },

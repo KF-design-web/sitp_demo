@@ -19,6 +19,7 @@ export interface CourseSummary {
   title: string;
   description: string;
   targetAudience: 'INTERN' | 'OUTSIDER';
+  thumbnailUrl?: string | null;
   price?: number | null;
   priceVisible?: boolean;
   category?: CategoryRef | null;
@@ -54,6 +55,7 @@ export interface CourseDetail {
   title: string;
   description: string;
   targetAudience: 'INTERN' | 'OUTSIDER';
+  thumbnailUrl?: string | null;
   price?: number | null;
   priceVisible: boolean;
   category?: CategoryRef | null;

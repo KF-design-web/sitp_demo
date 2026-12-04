@@ -461,20 +461,17 @@ registerAdminI18n();
             }
           </section>
 
-          <section class="mt-8 rounded-xl border border-dashed border-line bg-surface p-5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-paper px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">R8</span>
-              <h2 class="text-sm font-semibold text-ink">{{ t('adminDash.r8.title') }}</h2>
+          <section class="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-5 shadow-card">
+            <div>
+              <h2 class="text-sm font-semibold text-ink">{{ t('adminDash.performance.title') }}</h2>
+              <p class="mt-1 max-w-2xl text-sm text-muted">{{ t('adminDash.performance.text') }}</p>
             </div>
-            <p class="mt-2 max-w-3xl text-sm text-muted">{{ t('adminDash.r8.text') }}</p>
-            <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              @for (item of r8; track item) {
-                <div class="rounded-lg border border-line bg-bg px-3 py-2">
-                  <p class="text-xs text-muted">{{ t(item) }}</p>
-                  <p class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">— {{ t('adminDash.r8.badge') }}</p>
-                </div>
-              }
-            </div>
+            <a
+              routerLink="/admin/performance"
+              class="rounded-full border border-line bg-bg px-4 py-2 text-sm font-semibold text-primary hover:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              {{ t('adminDash.performance.open') }} →
+            </a>
           </section>
         }
       } @else {
@@ -560,22 +557,6 @@ registerAdminI18n();
               </div>
             }
           </section>
-
-          <section class="mt-8 rounded-xl border border-dashed border-line bg-surface p-5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-paper px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">R8</span>
-              <h2 class="text-sm font-semibold text-ink">{{ t('adminDash.r8.title') }}</h2>
-            </div>
-            <p class="mt-2 max-w-3xl text-sm text-muted">{{ t('adminDash.r8.text') }}</p>
-            <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              @for (item of r8; track item) {
-                <div class="rounded-lg border border-line bg-bg px-3 py-2">
-                  <p class="text-xs text-muted">{{ t(item) }}</p>
-                  <p class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted">— {{ t('adminDash.r8.badge') }}</p>
-                </div>
-              }
-            </div>
-          </section>
         }
       }
     </section>
@@ -603,13 +584,6 @@ export class AdminDashboardPage {
   protected readonly chartVersion = signal(0);
   protected readonly gridLines = [0, 1, 2, 3];
   protected readonly locale = computed(() => this.lang.lang() === 'fr' ? 'fr-FR' : 'en-GB');
-
-  protected readonly r8 = [
-    'adminDash.r8.tests',
-    'adminDash.r8.certificates',
-    'adminDash.r8.progress',
-    'adminDash.r8.complaints',
-  ];
 
   protected readonly generatedLabel = computed(() => {
     const at = this.isBoss()

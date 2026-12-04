@@ -21,8 +21,18 @@ const placeholderPage = () =>
   import('./pages/placeholder/placeholder').then((m) => m.PlaceholderPage);
 const notificationsPage = () =>
   import('./pages/notifications/notifications').then((m) => m.NotificationsPage);
+const accountProfilePage = () =>
+  import('./pages/account-profile/account-profile').then((m) => m.AccountProfilePage);
+const accountSecurityPage = () =>
+  import('./pages/account-security/account-security').then((m) => m.AccountSecurityPage);
+const trainerPerformancePage = () =>
+  import('./pages/trainer-performance/trainer-performance').then((m) => m.TrainerPerformancePage);
+const trainerPayoutsPage = () =>
+  import('./pages/trainer-payouts/trainer-payouts').then((m) => m.TrainerPayoutsPage);
 const adminDashboardPage = () =>
   import('./pages/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboardPage);
+const adminPayoutsPage = () =>
+  import('./pages/admin-payouts/admin-payouts').then((m) => m.AdminPayoutsPage);
 const adminActivityPage = () =>
   import('./pages/admin-activity/admin-activity').then((m) => m.AdminActivityPage);
 const adminUsersPage = () =>
@@ -119,27 +129,15 @@ export const routes: Routes = [
   },
   {
     path: 'account/profile',
-    loadComponent: placeholderPage,
+    loadComponent: accountProfilePage,
     canActivate: [authGuard],
     title: 'SITP — Account profile',
-    data: {
-      titleKey: 'accountProfile.title',
-      textKey: 'accountProfile.text',
-      ctaKey: 'accountProfile.cta',
-      ctaLink: '/my-learning',
-    },
   },
   {
     path: 'account/security',
-    loadComponent: placeholderPage,
+    loadComponent: accountSecurityPage,
     canActivate: [authGuard],
     title: 'SITP — Account security',
-    data: {
-      titleKey: 'accountSecurity.title',
-      textKey: 'accountSecurity.text',
-      ctaKey: 'accountSecurity.cta',
-      ctaLink: '/account/profile',
-    },
   },
   {
     path: 'account/notifications',
@@ -147,20 +145,6 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'SITP - Notifications',
   },
-  {
-    path: 'profile/:username',
-    loadComponent: placeholderPage,
-    title: 'SITP — Profile',
-    data: {
-      titleKey: 'publicProfile.title',
-      textKey: 'publicProfile.text',
-      paramName: 'username',
-      paramLabelKey: 'publicProfile.label',
-      ctaKey: 'publicProfile.cta',
-      ctaLink: '/courses',
-    },
-  },
-
   {
     path: 'trainer',
     loadComponent: () =>
@@ -205,51 +189,15 @@ export const routes: Routes = [
   },
   {
     path: 'trainer/performance',
-    loadComponent: placeholderPage,
+    loadComponent: trainerPerformancePage,
     canActivate: [rolesGuard('TRAINER')],
     title: 'SITP — Performance',
-    data: {
-      titleKey: 'trainerPerformance.title',
-      textKey: 'trainerPerformance.text',
-      ctaKey: 'trainerPerformance.cta',
-      ctaLink: '/trainer',
-    },
-  },
-  {
-    path: 'trainer/insights',
-    loadComponent: placeholderPage,
-    canActivate: [rolesGuard('TRAINER')],
-    title: 'SITP — Insights',
-    data: {
-      titleKey: 'trainerInsights.title',
-      textKey: 'trainerInsights.text',
-      ctaKey: 'trainerInsights.cta',
-      ctaLink: '/trainer',
-    },
   },
   {
     path: 'trainer/payouts',
-    loadComponent: placeholderPage,
+    loadComponent: trainerPayoutsPage,
     canActivate: [rolesGuard('TRAINER')],
     title: 'SITP — Payouts',
-    data: {
-      titleKey: 'trainerPayouts.title',
-      textKey: 'trainerPayouts.text',
-      ctaKey: 'trainerPayouts.cta',
-      ctaLink: '/trainer',
-    },
-  },
-  {
-    path: 'trainer/communications',
-    loadComponent: placeholderPage,
-    canActivate: [rolesGuard('TRAINER')],
-    title: 'SITP — Communications',
-    data: {
-      titleKey: 'trainerCommunications.title',
-      textKey: 'trainerCommunications.text',
-      ctaKey: 'trainerCommunications.cta',
-      ctaLink: '/trainer',
-    },
   },
 
   {
@@ -304,6 +252,12 @@ export const routes: Routes = [
     loadComponent: adminPerformancePage,
     canActivate: [rolesGuard('BOSS')],
     title: 'SITP — Performance',
+  },
+  {
+    path: 'admin/payouts',
+    loadComponent: adminPayoutsPage,
+    canActivate: [rolesGuard('BOSS')],
+    title: 'SITP — Trainer payouts',
   },
   {
     path: 'admin/certificates',

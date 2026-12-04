@@ -22,20 +22,18 @@ describe('R2 route map', () => {
       'account/profile',
       'account/security',
       'account/notifications',
-      'profile/:username',
       'trainer',
       'trainer/courses',
       'trainer/courses/new',
       'trainer/courses/:id/manage',
       'trainer/performance',
-      'trainer/insights',
       'trainer/payouts',
-      'trainer/communications',
       'admin',
       'admin/courses/review',
       'admin/payments',
       'admin/codes',
       'admin/users',
+      'admin/payouts',
     ];
 
     for (const path of required) {

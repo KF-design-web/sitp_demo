@@ -98,7 +98,7 @@ export class SideNav {
     if (url === '/trainer') {
       return true;
     }
-    return ['courses', 'performance', 'insights', 'payouts', 'communications'].some(
+    return ['courses', 'performance', 'payouts'].some(
       (section) => url === `/trainer/${section}` || url.startsWith(`/trainer/${section}/`)
     );
   }
@@ -110,9 +110,7 @@ export class SideNav {
         { labelKey: 'nav.trainerCourses', path: '/trainer/courses', exact: true },
         { labelKey: 'nav.newCourse', path: '/trainer/courses/new' },
         { labelKey: 'nav.performance', path: '/trainer/performance' },
-        { labelKey: 'nav.insights', path: '/trainer/insights' },
         { labelKey: 'nav.payouts', path: '/trainer/payouts' },
-        { labelKey: 'nav.communications', path: '/trainer/communications' },
       ];
     }
 
@@ -128,6 +126,7 @@ export class SideNav {
     if (this.session.user()?.role === 'BOSS') {
       links.push({ labelKey: 'nav.categories', path: '/admin/categories' });
       links.push({ labelKey: 'nav.performance', path: '/admin/performance' });
+      links.push({ labelKey: 'nav.payouts', path: '/admin/payouts' });
       links.push({ labelKey: 'nav.certificates', path: '/admin/certificates' });
       links.push({ labelKey: 'nav.activity', path: '/admin/activity' });
     }
