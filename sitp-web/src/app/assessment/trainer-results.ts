@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnChanges, OnInit, SimpleChanges, inject, input, signal } from '@angular/core';
 import { AssessmentService } from './assessment.service';
 import { CourseResult, CourseResults, QuizResultRow } from './assessment.models';
 import { ResultCard } from './result-card';
@@ -111,7 +111,7 @@ import { InfinityLoader } from '../ui/infinity-loader/infinity-loader';
     </section>
   `,
 })
-export class TrainerResults implements OnInit {
+export class TrainerResults implements OnInit, OnChanges {
   private readonly assessmentService = inject(AssessmentService);
   private readonly langService = inject(LangService);
   private readonly toast = inject(ToastService);
@@ -125,6 +125,13 @@ export class TrainerResults implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['courseId'] && !changes['courseId'].firstChange) {
+      this.expanded.set(new Set());
+      this.load();
+    }
   }
 
   load(): void {

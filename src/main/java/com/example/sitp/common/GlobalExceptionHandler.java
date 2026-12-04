@@ -27,6 +27,8 @@ import com.example.sitp.course.exception.NoteNotFoundException;
 import com.example.sitp.media.exception.InvalidPictureException;
 import com.example.sitp.quiz.exception.QuizNotFoundException;
 import com.example.sitp.media.exception.InvalidVideoException;
+import com.example.sitp.user.exception.InvalidCurrentPasswordException;
+import com.example.sitp.user.exception.PasswordUnchangedException;
 import com.example.sitp.verification.exception.NoPendingVerificationException;
 import com.example.sitp.verification.exception.ResendTooSoonException;
 import com.example.sitp.verification.exception.VerificationCodeInvalidException;
@@ -70,6 +72,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handlePasswordMismatch(PasswordMismatchException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "Passwords do not match."));
+    }
+
+    @ExceptionHandler(InvalidCurrentPasswordException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCurrentPassword(InvalidCurrentPasswordException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "Current password is incorrect."));
+    }
+
+    @ExceptionHandler(PasswordUnchangedException.class)
+    public ResponseEntity<ErrorResponse> handlePasswordUnchanged(PasswordUnchangedException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(),
+                        "Choose a password different from the current one."));
     }
 
     @ExceptionHandler(InvalidCaptchaException.class)

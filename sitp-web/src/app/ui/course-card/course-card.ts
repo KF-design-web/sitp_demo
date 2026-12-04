@@ -21,12 +21,12 @@ import { LangService } from '../../core/lang.service';
     <article
       class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card"
     >
-      @if (!thumbFailed()) {
+      @if (showImage()) {
         <img
-          [src]="courseThumbnailUrl(course().id, course().title)"
+          [src]="imageSrc()"
           [alt]="tText(course().title)"
           class="aspect-video w-full object-cover"
-          (error)="thumbFailed.set(true)"
+          (error)="onImageError()"
         />
       } @else {
         <div class="grid aspect-video w-full place-items-center bg-gradient-to-br from-primary-soft to-bg">
@@ -69,11 +69,32 @@ import { LangService } from '../../core/lang.service';
 export class CourseCard {
   private langService = inject(LangService);
 
-  readonly courseThumbnailUrl = courseThumbnailUrl;
-
   readonly course = input.required<CourseSummary>();
 
-  readonly thumbFailed = signal(false);
+  readonly thumbFailedId = signal<number | null>(null);
+  readonly generatedId = signal<number | null>(null);
+
+  readonly ownCover = computed(() => (this.course().thumbnailUrl ?? '').trim());
+
+  readonly imageSrc = computed(() => {
+    const c = this.course();
+    const own = this.ownCover();
+    if (own && this.generatedId() !== c.id) {
+      return own;
+    }
+    return courseThumbnailUrl(c.id, c.title);
+  });
+
+  readonly showImage = computed(() => this.thumbFailedId() !== this.course().id);
+
+  onImageError(): void {
+    const c = this.course();
+    if (this.ownCover() && this.generatedId() !== c.id) {
+      this.generatedId.set(c.id);
+      return;
+    }
+    this.thumbFailedId.set(c.id);
+  }
 
   readonly play = Play;
   readonly graduationCap = GraduationCap;

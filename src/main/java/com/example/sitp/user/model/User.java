@@ -11,6 +11,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -63,6 +64,9 @@ public class User {
 
     @Column(length = 1000)
     private String bio;
+
+    @Column(name = "revenue_share_percent", precision = 5, scale = 2)
+    private BigDecimal revenueSharePercent;
 
     @Builder.Default
     private boolean enabled = false;

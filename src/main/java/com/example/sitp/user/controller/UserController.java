@@ -1,5 +1,6 @@
 package com.example.sitp.user.controller;
 
+import com.example.sitp.user.dto.ChangePasswordRequest;
 import com.example.sitp.user.dto.UpdateProfileRequest;
 import com.example.sitp.user.dto.UserResponse;
 import com.example.sitp.user.service.UserService;
@@ -29,5 +30,14 @@ public class UserController {
         Long userId = (Long) authentication.getPrincipal();
         UserResponse updated = userService.updateProfile(userId, request);
         return ResponseEntity.ok(updated);
+    }
+
+    @PostMapping(value = "/me/password", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    public ResponseEntity<Void> changePassword(
+            @Valid @ModelAttribute ChangePasswordRequest request,
+            Authentication authentication) {
+        Long userId = (Long) authentication.getPrincipal();
+        userService.changePassword(userId, request);
+        return ResponseEntity.noContent().build();
     }
 }

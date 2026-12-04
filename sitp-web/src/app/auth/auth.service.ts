@@ -96,6 +96,18 @@ export class AuthService {
     return this.http.post<UserResponse>(`${API_URL}/users/me`, params);
   }
 
+  changePassword(body: {
+    currentPassword: string;
+    newPassword: string;
+    newPasswordConfirm: string;
+  }) {
+    const params = new HttpParams()
+      .set('currentPassword', body.currentPassword)
+      .set('newPassword', body.newPassword)
+      .set('newPasswordConfirm', body.newPasswordConfirm);
+    return this.http.post(`${API_URL}/users/me/password`, params);
+  }
+
   logout() {
     return this.http.post(`${API_URL}/auth/logout`, null);
   }

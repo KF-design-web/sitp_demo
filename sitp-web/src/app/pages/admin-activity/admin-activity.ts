@@ -274,6 +274,7 @@ export class AdminActivityPage {
     'USER_DELETED',
     'USER_DISABLED',
     'USER_ENABLED',
+    'TRAINER_PAYOUT_UPDATED',
     'LOGIN',
     'LOGOUT',
   ];

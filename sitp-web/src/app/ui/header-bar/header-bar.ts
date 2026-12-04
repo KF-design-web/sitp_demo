@@ -158,12 +158,14 @@ import { Logo } from '../logo/logo';
                     {{ t('header.myCertificates') }}
                   </a>
                 }
-                <a
-                  [routerLink]="['/profile', u.username]"
-                  class="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-bg hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  {{ t('header.profile') }}
-                </a>
+                @if (isTrainer()) {
+                  <a
+                    [routerLink]="['/trainer', u.id]"
+                    class="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-bg hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    {{ t('header.publicProfile') }}
+                  </a>
+                }
                 <a
                   routerLink="/account/profile"
                   class="block rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-bg hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary"
@@ -269,7 +271,7 @@ import { Logo } from '../logo/logo';
             >
               {{ t('header.teach') }}
             </a>
-            @if (user()) {
+            @if (user(); as u) {
               @if (isLearner()) {
                 <a
                   routerLink="/my-learning"
@@ -282,6 +284,14 @@ import { Logo } from '../logo/logo';
                   class="rounded-lg px-3 py-2 text-muted hover:bg-bg hover:text-ink"
                 >
                   {{ t('header.myCertificates') }}
+                </a>
+              }
+              @if (isTrainer()) {
+                <a
+                  [routerLink]="['/trainer', u.id]"
+                  class="rounded-lg px-3 py-2 text-muted hover:bg-bg hover:text-ink"
+                >
+                  {{ t('header.publicProfile') }}
                 </a>
               }
               <a
