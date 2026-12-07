@@ -15,6 +15,7 @@
   --color-bg: #F7F7F9;
   --color-surface: #FFFFFF;
   --color-ink: #1A1523;
+  --color-night: #07131F;
   --color-muted: #6E6A78;
   --color-line: #E6E6E6;
   --color-success: #16A34A;
@@ -31,6 +32,131 @@
     background-color: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
+  }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 550ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 550ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal-delay-1 {
+  --reveal-delay: 90ms;
+}
+
+.reveal-delay-2 {
+  --reveal-delay: 180ms;
+}
+
+.reveal-delay-3 {
+  --reveal-delay: 270ms;
+}
+
+@keyframes hero-settle {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.hero-settle {
+  animation: hero-settle 1200ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-2deg);
+  }
+}
+
+.float-soft {
+  animation: float-soft 7s ease-in-out infinite;
+}
+
+@keyframes sponsor-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.sponsor-marquee {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 7%,
+    #000 93%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+}
+
+.sponsor-track {
+  display: flex;
+  width: max-content;
+  animation: sponsor-scroll 44s linear infinite;
+  will-change: transform;
+}
+
+.sponsor-set {
+  display: flex;
+  gap: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+.sponsor-marquee:hover .sponsor-track,
+.sponsor-marquee:focus-within .sponsor-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal.is-revealed {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .hero-settle,
+  .float-soft {
+    animation: none;
+  }
+
+  .sponsor-marquee {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .sponsor-track {
+    width: auto;
+    flex-wrap: wrap;
+    animation: none;
+  }
+
+  .sponsor-set {
+    flex-wrap: wrap;
+  }
+
+  .sponsor-set--duplicate {
+    display: none;
   }
 }
 
