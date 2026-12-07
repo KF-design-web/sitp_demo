@@ -1,5 +1,6 @@
 package com.example.sitp.auth.captcha;
 
+import com.example.sitp.auth.captcha.impl.RecaptchaServiceImpl;
 import com.example.sitp.auth.exception.InvalidCaptchaException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class RecaptchaServiceTest {
     }
 
     private RecaptchaService service() {
-        return new RecaptchaService(properties, builder.build());
+        return new RecaptchaServiceImpl(properties, builder.build());
     }
 
     @Test
