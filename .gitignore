@@ -41,5 +41,6 @@ build/
 
 /.env
 /.tools/
+/home_page_pictures/
 /.s3-data/
 .s3data/

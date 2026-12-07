@@ -41,6 +41,8 @@ spring:
 
 app:
   public-url: ${PUBLIC_URL:http://localhost:4200}
+  presentation:
+    seed: ${PRESENTATION_SEED:false}
   recaptcha:
     verify: ${RECAPTCHA_VERIFY:true}
     site-key: ${RECAPTCHA_SITE_KEY:}

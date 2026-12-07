@@ -450,6 +450,17 @@ export class AdminPerformancePage implements OnInit {
   }
 
   eligibilityLabel(reason: string): string {
+    if (!reason) {
+      return '';
+    }
+    return reason
+      .split(',')
+      .map((part) => this.eligibilityReasonLabel(part.trim()))
+      .filter((part) => part.length > 0)
+      .join(' · ');
+  }
+
+  private eligibilityReasonLabel(reason: string): string {
     switch (reason) {
       case 'CHAPTERS_INCOMPLETE':
         return this.t('adminPerf.reasonChapters');
