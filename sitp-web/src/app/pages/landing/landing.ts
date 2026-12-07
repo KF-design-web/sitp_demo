@@ -442,6 +442,9 @@ import { RevealDirective } from '../../ui/reveal/reveal.directive';
               {{ t('landing.testimonialName') }}
             </p>
             <p class="text-xs text-white/75">{{ t('landing.testimonialRole') }}</p>
+            <p class="mt-1 text-[10px] uppercase tracking-wide text-white/50">
+              {{ t('landing.testimonialPhotoNote') }}
+            </p>
           </div>
         </div>
 

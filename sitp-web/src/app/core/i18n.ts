@@ -1224,8 +1224,8 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   'landing.statsCourses': { en: 'published courses', fr: 'formations publiées' },
   'landing.statsInstructors': { en: 'instructors', fr: 'formateurs' },
   'landing.note': {
-    en: 'Course counts and categories come from the live catalog. Shipping partner marks and contact details below are illustrative sample content for this preview; the learner story is shared by its author.',
-    fr: 'Le nombre de formations et les catégories proviennent du catalogue réel. Les marques de partenaires et les coordonnées ci-dessous sont des exemples illustratifs pour cet aperçu ; le témoignage est partagé par son auteur.',
+    en: 'Course counts and categories come from the live catalog. Shipping partner marks and contact details below are illustrative sample content for this preview, and photography is illustrative stock imagery; the learner story is shared by its author.',
+    fr: "Le nombre de formations et les catégories proviennent du catalogue réel. Les marques de partenaires et les coordonnées ci-dessous sont des exemples illustratifs pour cet aperçu, et les photographies sont des images d'illustration ; le témoignage est partagé par son auteur.",
   },
   'landing.sponsorPrefix': { en: 'An initiative of', fr: 'Une initiative de' },
   'landing.sponsorAlt': { en: 'Servoo Infinity', fr: 'Servoo Infinity' },
@@ -1239,7 +1239,10 @@ export const i18n: Record<string, { en: string; fr: string }> = {
     en: 'Aerial view of a container ship, cranes and the working quay of a port.',
     fr: 'Vue aérienne d’un porte-conteneurs, des grues et du quai de travail d’un port.',
   },
-  'landing.badgeAlt': { en: 'SERVOO intern badge', fr: 'Badge stagiaire SERVOO' },
+  'landing.badgeAlt': {
+    en: 'Identification badges on a lanyard',
+    fr: "Badges d'identification sur un cordon",
+  },
   'landing.whyTitle': { en: 'Why SITP', fr: 'Pourquoi SITP' },
   'landing.whyText': {
     en: 'The same promise, built into every course.',
@@ -1272,8 +1275,8 @@ export const i18n: Record<string, { en: string; fr: string }> = {
   'landing.certPlaceholder': { en: 'SITP-2026-000001', fr: 'SITP-2026-000001' },
   'landing.certVerify': { en: 'Verify', fr: 'Vérifier' },
   'landing.certImageAlt': {
-    en: 'A graduate receiving a certificate at a ceremony.',
-    fr: 'Un diplômé recevant un certificat lors d’une cérémonie.',
+    en: 'A graduate holding a certificate at a ceremony.',
+    fr: 'Une diplômée tenant un certificat lors d’une cérémonie.',
   },
   'landing.communityEyebrow': { en: 'Community', fr: 'Communauté' },
   'landing.communityTitle': {
@@ -1285,17 +1288,17 @@ export const i18n: Record<string, { en: string; fr: string }> = {
     fr: 'Stagiaires et professionnels apprennent ensemble dans un environnement bienveillant où les questions sont les bienvenues et où chacun part sur un pied d’égalité.',
   },
   'landing.communityImageAlt': {
-    en: 'Interns smiling together at the port.',
-    fr: 'Stagiaires souriant ensemble au port.',
+    en: 'A team of industrial workers smiling together.',
+    fr: 'Une équipe de travailleurs industriels souriant ensemble.',
   },
-  'landing.bandEyebrow': { en: 'Port of Douala', fr: 'Port de Douala' },
+  'landing.bandEyebrow': { en: 'Port operations', fr: 'Opérations portuaires' },
   'landing.bandTitle': {
     en: 'Real teams. Real operations. Real field experience.',
     fr: 'De vraies équipes. De vraies opérations. Une vraie expérience de terrain.',
   },
   'landing.bandImageAlt': {
-    en: 'The SERVOO team at the Port of Douala.',
-    fr: 'L’équipe SERVOO au port de Douala.',
+    en: 'Cargo cranes and vessels at a working port.',
+    fr: 'Grues et navires de fret dans un port en activité.',
   },
   'landing.featuredTitle': { en: 'Featured courses', fr: 'Formations à la une' },
   'landing.featuredText': {
@@ -1333,8 +1336,12 @@ export const i18n: Record<string, { en: string; fr: string }> = {
     fr: 'Vérifier un certificat d’exemple',
   },
   'landing.testimonialImageAlt': {
-    en: 'Portrait of Naira Saint, young developer and SITP learner.',
-    fr: 'Portrait de Naira Saint, jeune développeur et apprenant SITP.',
+    en: 'Illustrative portrait of a young developer and SITP learner.',
+    fr: 'Portrait illustratif d’un jeune développeur et apprenant SITP.',
+  },
+  'landing.testimonialPhotoNote': {
+    en: 'Illustrative portrait',
+    fr: 'Portrait illustratif',
   },
   'landing.sponsorsEyebrow': { en: 'Shipping network', fr: 'Réseau maritime' },
   'landing.sponsorsTitle': {
