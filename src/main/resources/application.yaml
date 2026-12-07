@@ -2,6 +2,9 @@ spring:
   application:
     name: SITP
 
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
   config:
     import: optional:file:.env[.properties]
 
@@ -11,13 +14,7 @@ spring:
     password: ${DB_PASSWORD:password}
 
   jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
     defer-datasource-initialization: true
-    properties:
-      hibernate:
-        format_sql: true
 
   servlet:
     multipart:

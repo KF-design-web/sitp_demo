@@ -19,11 +19,13 @@ Corporate e-learning platform (SITP) for a company in Cameroon. Two audiences: *
 - Frontend: Angular 21 + Tailwind 4 in `sitp-web/` (separate, proxy to `:8080`)
 
 ## 3. Architecture
-**Package-by-feature** (vertical slices). Each feature owns its full stack: `model/`, `repository/`, `service/`, `controller/`, `dto/`, `exception/`. `common/` holds cross-cutting machinery (error shape, storage seam, secure code generator).
+**Package-by-feature** (vertical slices). Each feature owns its full stack: `model/`, `repository/`, `service/`, `controller/`, `dto/`, `exception/`. Service packages expose interfaces; the Spring beans that implement them live in `service/impl/`. `common/` holds cross-cutting machinery (error shape, storage seam, secure code generator).
 
 **Auth flow:** `SessionAuthFilter` (custom `OncePerRequestFilter`) reads `sitp_session` cookie → `AuthService.resolveSessionUser(token)` → sets `SecurityContext` with principal = `Long userId` + `ROLE_<enum>`. Stateless (no HTTP sessions). CSRF disabled. Single active session per user (login invalidates prior sessions).
 
 **Data flow:** Controller → Service (`@Transactional`) → JPA Repository → PostgreSQL. DTOs are immutable records/built via `fromEntity`. Entities use `@Builder` + Lombok.
+
+**Profiles:** `SPRING_PROFILES_ACTIVE` defaults to `dev` (`application-dev.yaml`: SQL logging, `ddl-auto: update`). Tests use the `test` profile (`application-test.yaml`, H2). `prod` validates the schema and disables the API docs.
 
 **Captcha (R1, 2026-11-10):** Google **reCAPTCHA v2 checkbox**. `RecaptchaService` verifies the token server-side against Google's `siteverify`; `app.recaptcha.verify=true` is the production default and **fails the boot** if the site or secret key is blank; the test profile sets `verify=false`. The browser gets the public site key from `GET /api/auth/captcha-config` and sends `captchaToken` on register and login. The arithmetic `CaptchaChallenge` entity/doors were deleted.
 
